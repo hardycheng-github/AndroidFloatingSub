@@ -20,6 +20,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.hardycheng.floatingsub.databinding.OverlayControlsBinding
@@ -412,7 +413,8 @@ class OverlayService : Service() {
         val showEnglish = subtitlesVisible && cue != null && cue.english.isNotEmpty()
         val showChinese = subtitlesVisible && cue != null &&
             if (prefs.englishOnly) tempChinese && cue.hasChinese() else cue.hasChinese()
-        val previous = if (subtitlesVisible) previousLines(timeMs) else ""
+        val (previousEnglish, previousChinese) = previousPair(timeMs)
+        val previous = previousEnglish + "\n" + previousChinese
         val paused = bridge.clock.isPaused()
         val auto = bridge.clock.mode == PlaybackClock.Mode.AUTO
         val signature = listOf(
@@ -438,8 +440,28 @@ class OverlayService : Service() {
         val swapToChinese = prefs.englishOnly && tempChinese && cue?.hasChinese() == true
         val showChineseLine = showChinese && !swapToChinese
         val showBar = showEnglish || showChinese || swapToChinese
-        setText(subtitleBinding.previousText, previous)
-        subtitleBinding.previousText.visibility = if (showBar) View.VISIBLE else View.GONE
+        setText(subtitleBinding.previousEnglish, previousEnglish)
+        setText(subtitleBinding.previousChinese, previousChinese)
+        applyStableLine(subtitleBinding.previousEnglish, prefs.englishOnly)
+        applyStableLine(subtitleBinding.englishText, prefs.englishOnly)
+        val markPad = if (showBar && paused) {
+            (22f * resources.displayMetrics.density).toInt()
+        } else {
+            0
+        }
+        if (subtitleBinding.englishText.paddingStart != markPad) {
+            subtitleBinding.englishText.setPaddingRelative(markPad, 0, markPad, 0)
+            subtitleBinding.chineseText.setPaddingRelative(markPad, 0, markPad, 0)
+        }
+        subtitleBinding.englishText.minHeight = if (prefs.englishOnly) {
+            (28f * resources.displayMetrics.density).toInt()
+        } else {
+            0
+        }
+        subtitleBinding.previousEnglish.visibility =
+            if (showBar && previousEnglish.isNotEmpty()) View.VISIBLE else View.GONE
+        subtitleBinding.previousChinese.visibility =
+            if (showBar && previousChinese.isNotEmpty()) View.VISIBLE else View.GONE
         subtitleBinding.englishText.visibility = if (showEnglish || swapToChinese) View.VISIBLE else View.GONE
         subtitleBinding.chineseText.visibility = if (showChineseLine) View.VISIBLE else View.GONE
         if (showEnglish || swapToChinese) {
@@ -522,19 +544,32 @@ class OverlayService : Service() {
         fill.scaleX = bucket.toFloat() / CueRemain.STEPS
     }
 
-    private fun previousLines(timeMs: Long): String {
-        val swapToChinese = prefs.englishOnly && tempChinese
-        val raw = SrtParser.fadedPreviousText(
-            cues,
-            timeMs,
-            includeChinese = !prefs.englishOnly,
-            chineseOnly = swapToChinese
-        )
-        return raw.split('\n')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .take(2)
-            .joinToString("\u2002\u2002")
+    private fun previousPair(timeMs: Long): Pair<String, String> {
+        if (!subtitlesVisible) {
+            return "" to ""
+        }
+        val index = SrtParser.currentIndex(cues, timeMs)
+        if (index <= 0) {
+            return "" to ""
+        }
+        val cue = cues[index - 1]
+        val swapToChinese = prefs.englishOnly && tempChinese && cue.hasChinese()
+        val english = oneLine(if (swapToChinese) cue.chinese else cue.english)
+        val chinese = if (prefs.englishOnly) "" else oneLine(cue.chinese)
+        return english to chinese
+    }
+
+    private fun oneLine(value: String): String {
+        return value.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun applyStableLine(view: TextView, cjk: Boolean) {
+        if (view.isElegantTextHeight != cjk) {
+            view.setElegantTextHeight(cjk)
+        }
+        if (view.isFallbackLineSpacing == cjk) {
+            view.setFallbackLineSpacing(!cjk)
+        }
     }
 
     private fun tintToggle(view: android.widget.ImageView, on: Boolean) {
@@ -631,14 +666,11 @@ class OverlayService : Service() {
             windowManager.updateViewLayout(handleBinding.root, handleParams)
         }
         val endPad = handleBinding.root.width + (12f * density).toInt()
+        val topPad = (12f * density).toInt()
+        val bottomPad = (4f * density).toInt()
         val root = subtitleBinding.subtitleBody
-        if (root.paddingStart != endPad || root.paddingEnd != endPad) {
-            root.setPadding(
-                endPad,
-                (12f * density).toInt(),
-                endPad,
-                (4f * density).toInt()
-            )
+        if (root.paddingStart != endPad || root.paddingEnd != endPad || root.paddingTop != topPad) {
+            root.setPadding(endPad, topPad, endPad, bottomPad)
         }
         val panelW = (360f * density).toInt().coerceAtMost(screenW - inset * 2)
         if (!controlsOpen) {
