@@ -81,7 +81,7 @@ class OverlayService : Service() {
         windowManager = getSystemService(WindowManager::class.java)
         addWindows()
         if (!bridge.hasMedia()) {
-            bridge.clock.seekPaused(0L, SystemClock.elapsedRealtime())
+            bridge.clock.userPlay(SystemClock.elapsedRealtime())
         }
         running = true
         sendBroadcast(Intent(ACTION_CHANGED).setPackage(packageName))
@@ -173,7 +173,7 @@ class OverlayService : Service() {
         attachDrag(handleBinding.root)
         subtitleBinding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> requestChrome() }
         controlBinding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> requestChrome() }
-        bindAction(controlBinding.buttonVisibility, { getString(if (subtitlesVisible) R.string.hide_subtitles else R.string.show_subtitles) }) {
+        bindAction(controlBinding.buttonVisibility, { getString(if (subtitlesVisible) R.string.state_subtitles_on else R.string.state_subtitles_off) }) {
             subtitlesVisible = !subtitlesVisible
             render()
         }
@@ -315,7 +315,6 @@ class OverlayService : Service() {
     }
 
     private fun bindAction(view: View, hint: () -> String, click: () -> Unit) {
-        val slop = ViewConfiguration.get(view.context).scaledTouchSlop.toFloat()
         val timeout = ViewConfiguration.getLongPressTimeout().toLong()
         var downAt = 0L
         var explained = false
@@ -334,13 +333,6 @@ class OverlayService : Service() {
                     pending = runnable
                     target.postDelayed(runnable, timeout)
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val outside = event.x < -slop || event.y < -slop ||
-                        event.x > target.width + slop || event.y > target.height + slop
-                    if (outside) {
-                        pending?.let(target::removeCallbacks)
-                    }
-                }
                 MotionEvent.ACTION_UP -> {
                     pending?.let(target::removeCallbacks)
                     target.isPressed = false
@@ -356,6 +348,9 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_CANCEL -> {
                     pending?.let(target::removeCallbacks)
                     target.isPressed = false
+                    if (event.eventTime - downAt >= timeout && !explained) {
+                        showHint(hint(), target)
+                    }
                 }
             }
             true
@@ -469,6 +464,8 @@ class OverlayService : Service() {
         controlBinding.buttonMode.setImageResource(if (auto) R.drawable.ic_sync else R.drawable.ic_timer)
         controlBinding.buttonMode.isSelected = auto
         controlBinding.buttonPlay.setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
+        controlBinding.buttonPrev.alpha = if (SrtParser.previousIndex(cues, timeMs) >= 0) 1f else 0.35f
+        controlBinding.buttonNext.alpha = if (SrtParser.nextIndex(cues, timeMs) >= 0) 1f else 0.35f
         controlBinding.buttonClickThrough.isSelected = prefs.clickThrough
         controlBinding.buttonEnglish.isSelected = prefs.englishOnly
         handleBinding.handleIcon.setImageResource(

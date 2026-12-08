@@ -104,6 +104,14 @@ class MainActivity : AppCompatActivity() {
             else -> R.string.step_ready
         }
         binding.statusFile.text = getString(if (OverlayService.running) R.string.overlay_running else step)
+        val readyToStart = hasFile && overlayOn && notificationsOn
+        if (OverlayService.running && readyToStart) {
+            binding.buttonStart.setBackgroundResource(R.drawable.btn_outline)
+            binding.buttonStart.setTextColor(getColor(R.color.text_meta))
+        } else if (readyToStart) {
+            binding.buttonStart.setBackgroundResource(R.drawable.btn_primary)
+            binding.buttonStart.setTextColor(getColor(R.color.page))
+        }
         binding.buttonStart.text = getString(
             when {
                 !hasFile -> R.string.import_srt

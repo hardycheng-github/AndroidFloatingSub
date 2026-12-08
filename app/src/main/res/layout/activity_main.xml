@@ -90,6 +90,7 @@
             android:id="@+id/buttonImport"
             style="@style/Widget.FloatingSub.TextAction"
             android:layout_width="match_parent"
+            android:layout_marginTop="12dp"
             android:text="@string/change_subtitle"
             android:visibility="gone" />
 
@@ -120,14 +121,16 @@
             android:id="@+id/buttonListener"
             style="@style/Widget.FloatingSub.TextAction"
             android:layout_width="match_parent"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="12dp"
             android:text="@string/open_listener_settings" />
 
         <TextView
             android:id="@+id/buttonStop"
             style="@style/Widget.FloatingSub.TextAction"
             android:layout_width="match_parent"
-            android:text="@string/stop_service" />
+            android:layout_marginTop="12dp"
+            android:text="@string/stop_service"
+            android:textColor="@color/danger" />
 
         <TextView
             android:id="@+id/statusOverlay"

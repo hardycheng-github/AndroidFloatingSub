@@ -15,7 +15,7 @@
     <string name="start_service">啟動字幕</string>
     <string name="stop_service">停止字幕</string>
     <string name="hint_tap">點字幕：暫停或繼續。</string>
-    <string name="hint_hold">按住字幕：暫時顯示中文。放開後繼續。</string>
+    <string name="hint_hold">只顯示英文時，按下字幕會改成中文。放開後繼續。</string>
     <string name="hint_dot">點齒輪開啟控制。長按圖示可看說明。拖曳可移動。</string>
     <string name="hint_adjust">開啟控制。拖曳可上下移動。</string>
     <string name="hint_offset_minus_half">字幕提早 0.5 秒</string>
@@ -50,6 +50,8 @@
     <string name="no_subtitle">尚未匯入字幕。</string>
     <string name="subtitle_ready">字幕已載入。</string>
     <string name="cannot_control_player">無法控制此播放器</string>
+    <string name="state_subtitles_on">字幕顯示中</string>
+    <string name="state_subtitles_off">字幕已隱藏</string>
     <string name="show_subtitles">顯示字幕</string>
     <string name="hide_subtitles">隱藏字幕</string>
     <string name="offset_minus_half">-0.5s</string>
