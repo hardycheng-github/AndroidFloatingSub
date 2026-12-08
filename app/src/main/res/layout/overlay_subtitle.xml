@@ -26,7 +26,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/previous_line"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:visibility="gone" />
 
         <TextView
@@ -39,7 +39,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/previous_line"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:visibility="gone" />
 
         <FrameLayout

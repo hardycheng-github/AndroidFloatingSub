@@ -464,7 +464,7 @@ class OverlayService : Service() {
             if (showBar && previousEnglish.isNotEmpty()) View.VISIBLE else View.GONE
         subtitleBinding.previousChinese.visibility =
             if (showBar && previousChinese.isNotEmpty()) View.VISIBLE else View.GONE
-        val gap = if (showPrevious) (16f * resources.displayMetrics.density).toInt() else 0
+        val gap = if (showPrevious) (10f * resources.displayMetrics.density).toInt() else 0
         val blockParams = subtitleBinding.currentBlock.layoutParams
         if (blockParams is ViewGroup.MarginLayoutParams && blockParams.topMargin != gap) {
             blockParams.topMargin = gap
