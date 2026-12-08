@@ -79,17 +79,18 @@
                     android:textColor="@color/text_soft"
                     android:textSize="14sp" />
             </LinearLayout>
-
-            <ImageView
-                android:id="@+id/pauseMark"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:layout_gravity="start|center_vertical"
-                android:contentDescription="@string/paused_mark"
-                android:src="@drawable/ic_pause_mark"
-                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/pauseMark"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="start|top"
+        android:layout_marginStart="14dp"
+        android:contentDescription="@string/paused_mark"
+        android:src="@drawable/ic_pause_mark"
+        android:visibility="gone" />
 
     <View
         android:id="@+id/cueTrack"

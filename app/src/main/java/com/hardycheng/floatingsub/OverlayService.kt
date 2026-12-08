@@ -445,11 +445,6 @@ class OverlayService : Service() {
         setText(subtitleBinding.previousChinese, previousChinese)
         applyStableLine(subtitleBinding.previousEnglish, prefs.englishOnly)
         applyStableLine(subtitleBinding.englishText, prefs.englishOnly)
-        val markPad = if (showBar) (22f * resources.displayMetrics.density).toInt() else 0
-        if (subtitleBinding.englishText.paddingStart != markPad) {
-            subtitleBinding.englishText.setPaddingRelative(markPad, 0, markPad, 0)
-            subtitleBinding.chineseText.setPaddingRelative(markPad, 0, markPad, 0)
-        }
         subtitleBinding.englishText.minHeight = if (prefs.englishOnly) {
             (28f * resources.displayMetrics.density).toInt()
         } else {
@@ -476,6 +471,9 @@ class OverlayService : Service() {
             setText(subtitleBinding.chineseText, cue?.chinese.orEmpty())
         }
         subtitleBinding.pauseMark.visibility = if (showBar && paused) View.VISIBLE else View.GONE
+        if (showBar && paused) {
+            subtitleBinding.currentBlock.post { placePauseMark() }
+        }
         if (showBar && subtitleBinding.subtitleRoot.background == null) {
             subtitleBinding.subtitleRoot.setBackgroundResource(R.drawable.bar_bg)
         }
@@ -565,6 +563,20 @@ class OverlayService : Service() {
 
     private fun oneLine(value: String): String {
         return value.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun placePauseMark() {
+        val block = subtitleBinding.currentBlock
+        val mark = subtitleBinding.pauseMark
+        if (block.height == 0 || mark.height == 0) {
+            return
+        }
+        val top = subtitleBinding.subtitleBody.top + block.top + (block.height - mark.height) / 2
+        val params = mark.layoutParams
+        if (params is android.widget.FrameLayout.LayoutParams && params.topMargin != top) {
+            params.topMargin = top.coerceAtLeast(0)
+            mark.layoutParams = params
+        }
     }
 
     private fun applyStableLine(view: TextView, cjk: Boolean) {
