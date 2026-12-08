@@ -486,16 +486,27 @@ class OverlayService : Service() {
     private fun updateCueLine(cue: SubtitleCue?, timeMs: Long, paused: Boolean) {
         val track = subtitleBinding.cueTrack
         val fill = subtitleBinding.cueRemain
-        val show = cue != null && subtitlesVisible && cue.endMs > cue.startMs
-        val visibility = if (show) View.VISIBLE else View.INVISIBLE
+        val active = cue?.takeIf { subtitlesVisible && it.endMs > it.startMs }
+        if (active == null) {
+            if (track.visibility != View.INVISIBLE) {
+                track.visibility = View.INVISIBLE
+            }
+            if (fill.visibility != View.INVISIBLE) {
+                fill.visibility = View.INVISIBLE
+            }
+            remainBucket = -1
+            return
+        }
+        val bucket = CueRemain.bucket(CueRemain.fraction(timeMs, active.startMs, active.endMs))
+        val visibility = if (bucket > 0) View.VISIBLE else View.INVISIBLE
         if (track.visibility != visibility) {
             track.visibility = visibility
         }
         if (fill.visibility != visibility) {
             fill.visibility = visibility
         }
-        if (cue == null || !show) {
-            remainBucket = -1
+        if (bucket == 0) {
+            remainBucket = 0
             return
         }
         val color = if (paused) getColor(R.color.pause) else getColor(R.color.text)
@@ -503,7 +514,6 @@ class OverlayService : Service() {
             fill.setBackgroundColor(color)
             fill.tag = color
         }
-        val bucket = CueRemain.bucket(CueRemain.fraction(timeMs, cue.startMs, cue.endMs))
         if (bucket == remainBucket) {
             return
         }
