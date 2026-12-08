@@ -632,9 +632,9 @@ class OverlayService : Service() {
         }
         val endPad = handleBinding.root.width + (12f * density).toInt()
         val root = subtitleBinding.subtitleBody
-        if (root.paddingEnd != endPad) {
+        if (root.paddingStart != endPad || root.paddingEnd != endPad) {
             root.setPadding(
-                (12f * density).toInt(),
+                endPad,
                 (12f * density).toInt(),
                 endPad,
                 (4f * density).toInt()
