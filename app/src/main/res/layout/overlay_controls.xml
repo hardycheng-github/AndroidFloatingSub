@@ -1,211 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/controlScroll"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:overScrollMode="never"
-    android:scrollbars="none">
+    android:background="@drawable/panel_bg"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <TextView
+        android:id="@+id/textOffset"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif"
+        android:fontFeatureSettings="tnum"
+        android:gravity="center"
+        android:paddingBottom="4dp"
+        android:textColor="@color/text_dim"
+        android:textSize="12sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/panel_bg"
-        android:orientation="vertical"
-        android:padding="12dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="sans-serif"
-                android:text="@string/panel_title"
-                android:textColor="@color/text_dim"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/buttonCollapse"
-                style="@style/Widget.FloatingSub.Outline"
-                android:layout_width="wrap_content"
-                android:minWidth="72dp"
-                android:text="@string/collapse" />
-        </LinearLayout>
+        android:layout_height="36dp"
+        android:background="@drawable/segment_bar"
+        android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/textOffset"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
-            android:gravity="center"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp"
-            android:textColor="@color/text"
-            android:textSize="18sp" />
+            android:id="@+id/buttonMinusHalf"
+            style="@style/Widget.FloatingSub.Segment"
+            android:text="@string/offset_minus_half" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:background="@drawable/segment_bar"
-            android:orientation="horizontal">
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/line" />
 
-            <TextView
-                android:id="@+id/buttonMinusHalf"
-                style="@style/Widget.FloatingSub.Segment"
-                android:text="@string/offset_minus_half" />
+        <TextView
+            android:id="@+id/buttonMinusTenth"
+            style="@style/Widget.FloatingSub.Segment"
+            android:text="@string/offset_minus_tenth" />
 
-            <View
-                android:layout_width="1dp"
-                android:layout_height="match_parent"
-                android:background="@color/line" />
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/line" />
 
-            <TextView
-                android:id="@+id/buttonMinusTenth"
-                style="@style/Widget.FloatingSub.Segment"
-                android:text="@string/offset_minus_tenth" />
+        <TextView
+            android:id="@+id/buttonPlusTenth"
+            style="@style/Widget.FloatingSub.Segment"
+            android:text="@string/offset_plus_tenth" />
 
-            <View
-                android:layout_width="1dp"
-                android:layout_height="match_parent"
-                android:background="@color/line" />
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/line" />
 
-            <TextView
-                android:id="@+id/buttonPlusTenth"
-                style="@style/Widget.FloatingSub.Segment"
-                android:text="@string/offset_plus_tenth" />
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="match_parent"
-                android:background="@color/line" />
-
-            <TextView
-                android:id="@+id/buttonPlusHalf"
-                style="@style/Widget.FloatingSub.Segment"
-                android:text="@string/offset_plus_half" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/buttonPrev"
-                style="@style/Widget.FloatingSub.Outline"
-                android:layout_width="0dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:text="@string/align_prev" />
-
-            <TextView
-                android:id="@+id/buttonNext"
-                style="@style/Widget.FloatingSub.Outline"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="@string/align_next" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/buttonPlay"
-                style="@style/Widget.FloatingSub.Fill"
-                android:layout_width="0dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:text="@string/play" />
-
-            <TextView
-                android:id="@+id/buttonEnglish"
-                style="@style/Widget.FloatingSub.Toggle"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="@string/bilingual" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/moreGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/buttonVisibility"
-                    style="@style/Widget.FloatingSub.Outline"
-                    android:layout_width="0dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/hide_subtitles" />
-
-                <TextView
-                    android:id="@+id/buttonClickThrough"
-                    style="@style/Widget.FloatingSub.Toggle"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:text="@string/click_through_off" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/buttonMode"
-                style="@style/Widget.FloatingSub.Toggle"
-                android:layout_width="match_parent"
-                android:layout_marginTop="8dp"
-                android:text="@string/mode_auto" />
-
-            <TextView
-                android:id="@+id/textModeCaption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:paddingTop="4dp"
-                android:text="@string/mode_auto_caption"
-                android:textColor="@color/text_dim"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/buttonMore"
-                style="@style/Widget.FloatingSub.Outline"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="@string/more" />
-
-            <Space
-                android:layout_width="16dp"
-                android:layout_height="1dp" />
-
-            <TextView
-                android:id="@+id/buttonClose"
-                style="@style/Widget.FloatingSub.Danger"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="@string/close_service" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/buttonPlusHalf"
+            style="@style/Widget.FloatingSub.Segment"
+            android:text="@string/offset_plus_half" />
     </LinearLayout>
-</ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/buttonPrev"
+            style="@style/Widget.FloatingSub.Icon"
+            android:src="@drawable/ic_skip_previous" />
+
+        <ImageView
+            android:id="@+id/buttonNext"
+            style="@style/Widget.FloatingSub.Icon"
+            android:src="@drawable/ic_skip_next" />
+
+        <ImageView
+            android:id="@+id/buttonPlay"
+            style="@style/Widget.FloatingSub.Icon"
+            android:background="@drawable/btn_fill"
+            android:src="@drawable/ic_play" />
+
+        <ImageView
+            android:id="@+id/buttonEnglish"
+            style="@style/Widget.FloatingSub.Icon"
+            android:src="@drawable/ic_translate" />
+
+        <ImageView
+            android:id="@+id/buttonVisibility"
+            style="@style/Widget.FloatingSub.Icon"
+            android:src="@drawable/ic_visibility" />
+
+        <ImageView
+            android:id="@+id/buttonClickThrough"
+            style="@style/Widget.FloatingSub.Icon"
+            android:src="@drawable/ic_passthrough" />
+
+        <ImageView
+            android:id="@+id/buttonMode"
+            style="@style/Widget.FloatingSub.Icon"
+            android:src="@drawable/ic_sync" />
+
+        <ImageView
+            android:id="@+id/buttonClose"
+            style="@style/Widget.FloatingSub.Icon"
+            android:src="@drawable/ic_close" />
+    </LinearLayout>
+</LinearLayout>

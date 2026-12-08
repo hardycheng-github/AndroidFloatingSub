@@ -16,7 +16,13 @@
     <string name="stop_service">停止字幕</string>
     <string name="hint_tap">點字幕：暫停或繼續。</string>
     <string name="hint_hold">按住字幕：暫時顯示中文。放開後繼續。</string>
-    <string name="hint_dot">點「調整」打開控制。拖「調整」可上下移動。</string>
+    <string name="hint_dot">點齒輪開啟控制。長按圖示可看說明。拖曳可移動。</string>
+    <string name="hint_adjust">開啟控制。拖曳可上下移動。</string>
+    <string name="hint_offset_minus_half">字幕提早 0.5 秒</string>
+    <string name="hint_offset_minus_tenth">字幕提早 0.1 秒</string>
+    <string name="hint_offset_plus_tenth">字幕延後 0.1 秒</string>
+    <string name="hint_offset_plus_half">字幕延後 0.5 秒</string>
+    <string name="hint_close">關閉字幕</string>
     <string name="adjust">調整</string>
     <string name="collapse">收合</string>
     <string name="offset_label">微調 %1$s</string>

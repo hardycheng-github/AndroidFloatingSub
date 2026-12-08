@@ -6,60 +6,67 @@
     android:background="@drawable/bar_bg"
     android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingTop="14dp"
-    android:paddingEnd="88dp"
-    android:paddingBottom="14dp">
-
-    <TextView
-        android:id="@+id/stateMark"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="6dp"
-        android:background="@drawable/pause_chip"
-        android:fontFamily="sans-serif-medium"
-        android:paddingStart="8dp"
-        android:paddingTop="2dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="2dp"
-        android:text="@string/paused_mark"
-        android:textColor="@color/page"
-        android:textSize="14sp"
-        android:visibility="invisible" />
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="52dp"
+    android:paddingBottom="8dp">
 
     <TextView
         android:id="@+id/previousText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="6dp"
+        android:layout_marginBottom="2dp"
         android:ellipsize="end"
         android:fontFamily="sans-serif"
         android:gravity="center"
-        android:maxLines="2"
-        android:minLines="2"
+        android:maxLines="1"
         android:textColor="@color/text_dim"
-        android:textSize="14sp" />
+        android:textSize="12sp"
+        android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/englishText"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-medium"
-        android:gravity="center"
-        android:maxLines="2"
-        android:textColor="@color/text"
-        android:textSize="20sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/chineseText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif"
-        android:gravity="center"
-        android:lineSpacingMultiplier="1.35"
-        android:maxLines="2"
-        android:textColor="@color/text_soft"
-        android:textSize="18sp" />
+        <ImageView
+            android:id="@+id/pauseMark"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@string/paused_mark"
+            android:src="@drawable/ic_pause_mark"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/englishText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:maxLines="2"
+                android:textColor="@color/text"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/chineseText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:maxLines="2"
+                android:textColor="@color/text_soft"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>
