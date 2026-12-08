@@ -5,8 +5,12 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
@@ -22,10 +26,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val prefs by lazy { SubtitlePrefs(this) }
 
-    private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) {
-            return@registerForActivityResult
-        }
+    private val openDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data ?: return@registerForActivityResult
         persist(uri)
         storeIfReadable(uri)
     }
@@ -49,13 +51,9 @@ class MainActivity : AppCompatActivity() {
         binding.buttonListener.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        binding.buttonNotifications.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-        binding.buttonImport.setOnClickListener { openDocument.launch(arrayOf("*/*")) }
-        binding.buttonStart.setOnClickListener { startOverlay() }
+        binding.buttonNotifications.setOnClickListener { askNotifications() }
+        binding.buttonImport.setOnClickListener { launchImport() }
+        binding.buttonStart.setOnClickListener { nextStep() }
         binding.buttonStop.setOnClickListener {
             stopService(Intent(this, OverlayService::class.java))
         }
@@ -68,39 +66,85 @@ class MainActivity : AppCompatActivity() {
         handleShare(intent)
     }
 
+    private val overlayChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshStatus()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(OverlayService.ACTION_CHANGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(overlayChanged, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(overlayChanged, filter)
+        }
+    }
+
+    override fun onStop() {
+        unregisterReceiver(overlayChanged)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         refreshStatus()
     }
 
     private fun refreshStatus() {
+        val hasFile = !prefs.uri.isNullOrBlank()
         val overlayOn = Settings.canDrawOverlays(this)
-        val listenerOn = listenerEnabled()
         val notificationsOn = notificationsGranted()
-        binding.statusOverlay.text = getString(
-            if (overlayOn) R.string.status_overlay_on else R.string.status_overlay_off
-        )
-        binding.statusListener.text = getString(
-            if (listenerOn) R.string.status_listener_on else R.string.status_listener_off
-        )
-        binding.statusNotifications.text = getString(
-            if (notificationsOn) R.string.status_notification_on else R.string.status_notification_off
-        )
-        binding.statusSync.text = if (listenerOn) {
-            getString(R.string.auto_sync_available)
-        } else {
-            getString(R.string.auto_sync_unavailable)
+        val listenerOn = listenerEnabled()
+        val step = when {
+            !hasFile -> R.string.step_import
+            !overlayOn -> R.string.step_overlay
+            !notificationsOn -> R.string.step_notification
+            else -> R.string.step_ready
         }
-        binding.buttonNotifications.visibility = if (Build.VERSION.SDK_INT >= 33) {
-            android.view.View.VISIBLE
-        } else {
-            android.view.View.GONE
+        binding.statusFile.text = getString(if (OverlayService.running) R.string.overlay_running else step)
+        binding.buttonStart.text = getString(
+            when {
+                !hasFile -> R.string.import_srt
+                !overlayOn -> R.string.open_overlay_settings
+                !notificationsOn -> R.string.request_notifications
+                else -> R.string.start_service
+            }
+        )
+        binding.buttonImport.visibility = if (hasFile) android.view.View.VISIBLE else android.view.View.GONE
+        binding.statusSync.text = getString(if (listenerOn) R.string.sync_on else R.string.sync_need_access)
+    }
+
+    private fun nextStep() {
+        when {
+            prefs.uri.isNullOrBlank() -> launchImport()
+            !Settings.canDrawOverlays(this) -> openOverlaySettings()
+            !notificationsGranted() -> askNotifications()
+            else -> startOverlay()
         }
-        binding.statusFile.text = if (prefs.uri.isNullOrBlank()) {
-            getString(R.string.no_subtitle)
-        } else {
-            getString(R.string.subtitle_ready)
+    }
+
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private fun launchImport() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf("application/x-subrip", "text/plain", "application/octet-stream")
+            )
+            putExtra(
+                DocumentsContract.EXTRA_INITIAL_URI,
+                android.net.Uri.parse("content://com.android.externalstorage.documents/document/primary:Download")
+            )
+        }
+        openDocument.launch(intent)
     }
 
     private fun startOverlay() {
@@ -125,10 +169,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         binding.statusError.text = ""
-        if (!listenerEnabled()) {
-            binding.statusSync.text = getString(R.string.auto_sync_unavailable)
-        }
         ContextCompat.startForegroundService(this, Intent(this, OverlayService::class.java))
+        binding.statusFile.text = getString(R.string.overlay_running)
     }
 
     private fun handleShare(source: Intent?) {

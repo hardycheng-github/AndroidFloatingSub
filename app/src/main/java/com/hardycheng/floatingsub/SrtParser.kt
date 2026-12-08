@@ -52,7 +52,10 @@ object SrtParser {
             val distNext = cues[next].startMs - positionMs
             return if (distPrevious <= distNext) previous else next
         }
-        return -1
+        if (previous < 0) {
+            return 0
+        }
+        return cues.lastIndex
     }
 
     fun previousIndex(cues: List<SubtitleCue>, positionMs: Long): Int {

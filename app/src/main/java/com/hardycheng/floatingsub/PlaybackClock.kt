@@ -43,6 +43,14 @@ class PlaybackClock {
         lastCommandElapsedMs = now
     }
 
+    fun seekPaused(positionMs: Long, now: Long) {
+        anchorPositionMs = positionMs
+        anchorElapsedMs = now
+        paused = true
+        started = true
+        lastCommand = null
+    }
+
     fun userPlay(now: Long) {
         anchorPositionMs = rawPositionMs(now)
         anchorElapsedMs = now

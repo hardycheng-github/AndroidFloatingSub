@@ -23,11 +23,17 @@ class MediaBridge {
         }
     }
 
+    fun hasMedia(): Boolean = progress != null
+
     fun requestPause() {
         val now = SystemClock.elapsedRealtime()
         cancelPending()
         clock.userPause(now)
-        val state = controller?.playbackState
+        val current = controller
+        if (current == null) {
+            return
+        }
+        val state = current.playbackState
         val canPause = state != null && state.actions and PlaybackState.ACTION_PAUSE != 0L
         if (!canPause) {
             onUncontrollable?.invoke()
@@ -36,14 +42,18 @@ class MediaBridge {
             }
             return
         }
-        controller?.transportControls?.pause()
+        current.transportControls.pause()
     }
 
     fun requestPlay(fromLongPress: Boolean) {
         val now = SystemClock.elapsedRealtime()
         cancelPending()
         clock.userPlay(now)
-        val state = controller?.playbackState
+        val current = controller
+        if (current == null) {
+            return
+        }
+        val state = current.playbackState
         val canPlay = state != null && state.actions and PlaybackState.ACTION_PLAY != 0L
         if (!canPlay) {
             onUncontrollable?.invoke()
@@ -56,12 +66,12 @@ class MediaBridge {
         if (fromLongPress && !pauseReported) {
             val task = Runnable {
                 pendingResume = null
-                controller?.transportControls?.play()
+                current.transportControls.play()
             }
             pendingResume = task
             handler.postDelayed(task, RESUME_DELAY_MS)
         } else {
-            controller?.transportControls?.play()
+            current.transportControls.play()
         }
     }
 

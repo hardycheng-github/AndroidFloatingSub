@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">懸浮字幕</string>
+    <string name="app_summary">雙語字幕浮在畫面上。可暫停、微調，也可換句。</string>
     <string name="status_overlay_on">懸浮窗權限已開啟</string>
     <string name="status_overlay_off">懸浮窗權限未開啟</string>
     <string name="status_listener_on">通知存取已開啟</string>
@@ -8,14 +9,31 @@
     <string name="status_notification_on">通知權限已開啟</string>
     <string name="status_notification_off">通知權限未開啟</string>
     <string name="open_overlay_settings">開啟懸浮窗設定</string>
-    <string name="open_listener_settings">開啟通知存取設定</string>
+    <string name="open_listener_settings">跟影片同步（可稍後）</string>
     <string name="request_notifications">要求通知權限</string>
     <string name="import_srt">匯入字幕</string>
     <string name="start_service">啟動字幕</string>
     <string name="stop_service">停止字幕</string>
-    <string name="hint_tap">點字幕列：暫停或繼續。</string>
-    <string name="hint_hold">按住字幕列：暫停並暫時顯示中文。放開後繼續。</string>
-    <string name="hint_dot">右側圓點：打開設定，也可上下移動字幕。</string>
+    <string name="hint_tap">點字幕：暫停或繼續。</string>
+    <string name="hint_hold">按住字幕：暫時顯示中文。放開後繼續。</string>
+    <string name="hint_dot">點「調整」打開控制。拖「調整」可上下移動。</string>
+    <string name="adjust">調整</string>
+    <string name="collapse">收合</string>
+    <string name="offset_label">微調 %1$s</string>
+    <string name="step_import">先匯入字幕檔。</string>
+    <string name="step_overlay">再允許懸浮窗。</string>
+    <string name="step_notification">再允許通知。</string>
+    <string name="step_ready">可以開始了。</string>
+    <string name="change_subtitle">更換字幕</string>
+    <string name="sync_need_access">想讓字幕跟影片走，再開下面的設定。</string>
+    <string name="overlay_running">字幕已浮在畫面上。</string>
+    <string name="paused_mark">已暫停</string>
+    <string name="panel_title">控制</string>
+    <string name="more">更多</string>
+    <string name="less">收起</string>
+    <string name="sync_on">自動同步已開啟。</string>
+    <string name="show_chinese">顯示中文</string>
+    <string name="hide_chinese">隱藏中文</string>
     <string name="error_too_large">檔案超過 2 MB，無法載入。</string>
     <string name="error_parse">無法讀取字幕。</string>
     <string name="error_no_subtitle">請先匯入字幕。</string>
@@ -34,15 +52,15 @@
     <string name="offset_plus_half">+0.5s</string>
     <string name="align_prev">上一句</string>
     <string name="align_next">下一句</string>
-    <string name="mode_auto">自動同步</string>
-    <string name="mode_manual">手動計時</string>
+    <string name="mode_auto">跟影片</string>
+    <string name="mode_manual">自己計時</string>
     <string name="play">播放</string>
     <string name="pause">暫停</string>
-    <string name="click_through_on">點擊穿透：開</string>
-    <string name="click_through_off">點擊穿透：關</string>
+    <string name="click_through_on">穿透：開</string>
+    <string name="click_through_off">穿透：關</string>
     <string name="english_only_on">只顯示英文：開</string>
     <string name="english_only_off">只顯示英文：關</string>
-    <string name="close_service">關閉服務</string>
+    <string name="close_service">關閉</string>
     <string name="notification_channel">字幕服務</string>
     <string name="notification_text">懸浮字幕執行中</string>
 </resources>

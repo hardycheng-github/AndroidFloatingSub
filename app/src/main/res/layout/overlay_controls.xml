@@ -2,27 +2,42 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:gravity="end"
+    android:orientation="vertical">
 
     <ScrollView
         android:id="@+id/controlScroll"
-        android:layout_width="wrap_content"
+        android:layout_width="320dp"
         android:layout_height="wrap_content"
         android:visibility="gone">
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/panel_bg"
             android:orientation="vertical"
             android:padding="8dp">
 
-            <Button
-                android:id="@+id/buttonVisibility"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/hide_subtitles" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/panel_title"
+                    android:textColor="@color/white"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/buttonCollapse"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="wrap_content"
+                    android:text="@string/collapse" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/textOffset"
@@ -31,40 +46,39 @@
                 android:gravity="center"
                 android:paddingBottom="4dp"
                 android:textColor="@color/white"
-                android:textSize="16sp" />
+                android:textSize="18sp" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <Button
+                <TextView
                     android:id="@+id/buttonMinusHalf"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="@string/offset_minus_half" />
 
-                <Button
+                <TextView
                     android:id="@+id/buttonMinusTenth"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="@string/offset_minus_tenth" />
 
-                <Button
+                <TextView
                     android:id="@+id/buttonPlusTenth"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="@string/offset_plus_tenth" />
 
-                <Button
+                <TextView
                     android:id="@+id/buttonPlusHalf"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="@string/offset_plus_half" />
             </LinearLayout>
 
@@ -73,57 +87,108 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
-                <Button
+                <TextView
                     android:id="@+id/buttonPrev"
+                    style="@style/Widget.FloatingSub.Chip"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/align_prev" />
 
-                <Button
+                <TextView
                     android:id="@+id/buttonNext"
+                    style="@style/Widget.FloatingSub.Chip"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/align_next" />
             </LinearLayout>
 
-            <Button
-                android:id="@+id/buttonMode"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/mode_auto" />
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/buttonPlay"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/pause" />
+                <TextView
+                    android:id="@+id/buttonPlay"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/pause" />
 
-            <Button
-                android:id="@+id/buttonClickThrough"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/click_through_off" />
+                <TextView
+                    android:id="@+id/buttonEnglish"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/hide_chinese" />
+            </LinearLayout>
 
-            <Button
-                android:id="@+id/buttonEnglish"
+            <LinearLayout
+                android:id="@+id/moreGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/english_only_off" />
+                android:orientation="vertical"
+                android:visibility="gone">
 
-            <Button
-                android:id="@+id/buttonClose"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/buttonVisibility"
+                        style="@style/Widget.FloatingSub.Chip"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="@string/hide_subtitles" />
+
+                    <TextView
+                        android:id="@+id/buttonClickThrough"
+                        style="@style/Widget.FloatingSub.Chip"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="@string/click_through_off" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/buttonMode"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="match_parent"
+                    android:text="@string/mode_auto" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/close_service" />
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/buttonMore"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/more" />
+
+                <TextView
+                    android:id="@+id/buttonClose"
+                    style="@style/Widget.FloatingSub.Chip"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/close_service" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
-    <View
+    <TextView
         android:id="@+id/dot"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_margin="4dp"
-        android:background="@drawable/dot_circle" />
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_margin="8dp"
+        android:background="@drawable/handle_bg"
+        android:gravity="center"
+        android:minWidth="72dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/adjust"
+        android:textColor="#111111"
+        android:textSize="16sp" />
 </LinearLayout>

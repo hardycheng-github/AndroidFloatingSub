@@ -39,6 +39,8 @@ class OverlayService : Service() {
     private var tempChinese = false
     private var controlsOpen = false
     private var started = false
+    private var lastTapMs = 0L
+    private var userAskedPause = false
 
     private val uiTick = object : Runnable {
         override fun run() {
@@ -72,6 +74,11 @@ class OverlayService : Service() {
         bridge.onUncontrollable = { toast(getString(R.string.cannot_control_player)) }
         windowManager = getSystemService(WindowManager::class.java)
         addWindows()
+        if (!bridge.hasMedia()) {
+            bridge.clock.seekPaused(0L, SystemClock.elapsedRealtime())
+        }
+        running = true
+        sendBroadcast(Intent(ACTION_CHANGED).setPackage(packageName))
         started = true
         handler.post(uiTick)
     }
@@ -82,6 +89,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         started = false
+        running = false
+        sendBroadcast(Intent(ACTION_CHANGED).setPackage(packageName))
         handler.removeCallbacks(uiTick)
         if (bridge.onUncontrollable != null) {
             bridge.onUncontrollable = null
@@ -136,8 +145,8 @@ class OverlayService : Service() {
         controlBinding.dot.isClickable = true
         windowManager.addView(subtitleBinding.root, subtitleParams)
         windowManager.addView(controlBinding.root, dotParams)
-        attachGesture(subtitleBinding.root, onClick = { bridge.toggle() })
-        attachGesture(controlBinding.dot, onClick = { setControlsOpen(!controlsOpen) })
+        attachGesture(subtitleBinding.root, allowDrag = false, onClick = { togglePlayback() })
+        attachGesture(controlBinding.dot, allowDrag = true, onClick = { setControlsOpen(!controlsOpen) })
         controlBinding.buttonVisibility.setOnClickListener {
             subtitlesVisible = !subtitlesVisible
             render()
@@ -149,11 +158,19 @@ class OverlayService : Service() {
         controlBinding.buttonPrev.setOnClickListener { alignCue(next = false) }
         controlBinding.buttonNext.setOnClickListener { alignCue(next = true) }
         controlBinding.buttonMode.setOnClickListener { toggleMode() }
-        controlBinding.buttonPlay.setOnClickListener { bridge.toggle() }
+        controlBinding.buttonPlay.setOnClickListener { togglePlayback() }
         controlBinding.buttonClickThrough.setOnClickListener { toggleClickThrough() }
         controlBinding.buttonEnglish.setOnClickListener { toggleEnglishOnly() }
         controlBinding.buttonClose.setOnClickListener { stopSelf() }
+        controlBinding.buttonCollapse.setOnClickListener { setControlsOpen(false) }
+        controlBinding.buttonMore.setOnClickListener {
+            val show = controlBinding.moreGroup.visibility != View.VISIBLE
+            controlBinding.moreGroup.visibility = if (show) View.VISIBLE else View.GONE
+            controlBinding.buttonMore.text = getString(if (show) R.string.less else R.string.more)
+            controlBinding.root.post { placeControls() }
+        }
         render()
+        subtitleBinding.root.post { placeControls() }
     }
 
     private fun overlayParams(width: Int, gravity: Int, flags: Int, y: Int): WindowManager.LayoutParams {
@@ -169,7 +186,7 @@ class OverlayService : Service() {
         }
     }
 
-    private fun attachGesture(view: View, onClick: () -> Unit) {
+    private fun attachGesture(view: View, allowDrag: Boolean, onClick: () -> Unit) {
         val slop = ViewConfiguration.get(view.context).scaledTouchSlop
         val timeout = ViewConfiguration.getLongPressTimeout().toLong()
         val gesture = HoldGesture(
@@ -198,7 +215,7 @@ class OverlayService : Service() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     gesture.onMove(event.x, event.y, event.eventTime)
-                    if (gesture.isDragging) {
+                    if (allowDrag && gesture.isDragging) {
                         tick?.let(target::removeCallbacks)
                         val next = originY - (event.rawY - downRawY).toInt()
                         moveVertical(next)
@@ -261,18 +278,30 @@ class OverlayService : Service() {
             subtitleBinding.chineseText.text = cue?.chinese
         }
         val showBar = showEnglish || showChinese
-        subtitleBinding.subtitleRoot.setBackgroundColor(if (showBar) BAR_COLOR else 0)
+        subtitleBinding.stateMark.visibility =
+            if (showBar && userAskedPause && bridge.clock.isPaused()) View.VISIBLE else View.GONE
+        subtitleBinding.subtitleRoot.minimumHeight =
+            if (showBar) (64f * resources.displayMetrics.density).toInt() else 0
+        subtitleBinding.subtitleRoot.background = if (showBar) {
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(BAR_COLOR)
+                cornerRadius = 12f * resources.displayMetrics.density
+            }
+        } else {
+            null
+        }
+        val endPad = (84f * resources.displayMetrics.density).toInt()
         subtitleBinding.subtitleRoot.setPadding(
             if (showBar) paddingPx else 0,
             if (showBar) paddingPx else 0,
-            if (showBar) paddingPx else 0,
+            if (showBar) endPad else 0,
             if (showBar) paddingPx else 0
         )
         applySubtitleFlags()
         controlBinding.buttonVisibility.text = getString(
             if (subtitlesVisible) R.string.hide_subtitles else R.string.show_subtitles
         )
-        controlBinding.textOffset.text = formatOffset(bridge.clock.offsetMs)
+        controlBinding.textOffset.text = getString(R.string.offset_label, formatOffset(bridge.clock.offsetMs))
         controlBinding.buttonMode.text = getString(
             if (bridge.clock.mode == PlaybackClock.Mode.AUTO) R.string.mode_auto else R.string.mode_manual
         )
@@ -283,8 +312,11 @@ class OverlayService : Service() {
             if (prefs.clickThrough) R.string.click_through_on else R.string.click_through_off
         )
         controlBinding.buttonEnglish.text = getString(
-            if (prefs.englishOnly) R.string.english_only_on else R.string.english_only_off
+            if (prefs.englishOnly) R.string.show_chinese else R.string.hide_chinese
         )
+        controlBinding.dot.text = getString(if (controlsOpen) R.string.collapse else R.string.adjust)
+        controlBinding.root.invalidate()
+        subtitleBinding.root.invalidate()
     }
 
     private fun applySubtitleFlags() {
@@ -311,17 +343,45 @@ class OverlayService : Service() {
         val max = resources.displayMetrics.heightPixels
         val next = y.coerceIn(0, max)
         subtitleParams.y = next
-        dotParams.y = next
         windowManager.updateViewLayout(subtitleBinding.root, subtitleParams)
-        windowManager.updateViewLayout(controlBinding.root, dotParams)
+        placeControls()
         prefs.setVerticalPx(next)
     }
 
+    private fun placeControls() {
+        if (!this::dotParams.isInitialized || !controlBinding.root.isAttachedToWindow) {
+            return
+        }
+        val bar = subtitleBinding.root.height
+        val gap = if (controlsOpen && bar > 0) bar + paddingPx else 0
+        val next = subtitleParams.y + gap
+        if (dotParams.y == next) {
+            return
+        }
+        dotParams.y = next
+        windowManager.updateViewLayout(controlBinding.root, dotParams)
+    }
+
+    private fun togglePlayback() {
+        val pausing = !bridge.clock.isPaused()
+        bridge.toggle()
+        if (pausing) {
+            userAskedPause = true
+        }
+        render()
+    }
+
     private fun changeOffset(delta: Long) {
+        if (!acceptTap()) {
+            return
+        }
         setOffset(bridge.clock.offsetMs + delta)
     }
 
     private fun alignCue(next: Boolean) {
+        if (!acceptTap()) {
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         val estimated = bridge.estimatedPositionMs(now)
         val effective = estimated + bridge.clock.offsetMs
@@ -333,7 +393,22 @@ class OverlayService : Service() {
         if (targetIndex < 0) {
             return
         }
-        setOffset(SrtParser.offsetToAlign(cues[targetIndex].startMs, estimated))
+        val targetStart = cues[targetIndex].startMs
+        if (bridge.hasMedia()) {
+            setOffset(SrtParser.offsetToAlign(targetStart, estimated))
+        } else {
+            bridge.clock.seekPaused(targetStart - bridge.clock.offsetMs, now)
+            render()
+        }
+    }
+
+    private fun acceptTap(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastTapMs < TAP_GAP_MS) {
+            return false
+        }
+        lastTapMs = now
+        return true
     }
 
     private fun setOffset(offsetMs: Long) {
@@ -368,15 +443,8 @@ class OverlayService : Service() {
     private fun setControlsOpen(open: Boolean) {
         controlsOpen = open
         controlBinding.controlScroll.visibility = if (open) View.VISIBLE else View.GONE
-        if (open) {
-            controlBinding.controlScroll.post {
-                val max = (resources.displayMetrics.heightPixels * 0.55f).toInt()
-                if (controlBinding.controlScroll.height > max) {
-                    controlBinding.controlScroll.layoutParams =
-                        controlBinding.controlScroll.layoutParams.apply { height = max }
-                }
-            }
-        }
+        controlBinding.dot.text = getString(if (open) R.string.collapse else R.string.adjust)
+        controlBinding.root.post { placeControls() }
     }
 
     private fun readBytes(uri: Uri): ByteArray {
@@ -439,13 +507,19 @@ class OverlayService : Service() {
     }
 
     companion object {
+        const val ACTION_CHANGED = "com.hardycheng.floatingsub.OVERLAY_CHANGED"
+
+        @Volatile
+        var running: Boolean = false
+
         private val TAG = OverlayService::class.java.simpleName
         private const val CHANNEL_ID = "floatingsub"
         private const val NOTIFICATION_ID = 1
         private const val UI_MS = 100L
         private const val OFFSET_HALF_MS = 500L
         private const val OFFSET_TENTH_MS = 100L
-        private const val BAR_COLOR = 0xAA000000.toInt()
+        private const val TAP_GAP_MS = 280L
+        private const val BAR_COLOR = 0xFF121212.toInt()
 
         fun formatOffset(ms: Long): String {
             val sign = if (ms < 0) "-" else "+"
