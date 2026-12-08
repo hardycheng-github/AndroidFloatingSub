@@ -1,36 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.FloatingSub" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="colorPrimary">@color/text_soft</item>
+        <item name="colorOnPrimary">@color/page</item>
+        <item name="colorSurface">@color/page</item>
     </style>
 
-    <style name="Widget.FloatingSub.Chip" parent="android:Widget.TextView">
-        <item name="android:layout_height">40dp</item>
+    <style name="Widget.FloatingSub.Outline" parent="android:Widget.TextView">
+        <item name="android:layout_height">48dp</item>
         <item name="android:gravity">center</item>
-        <item name="android:background">@drawable/handle_bg</item>
-        <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">13sp</item>
-        <item name="android:layout_margin">2dp</item>
+        <item name="android:background">@drawable/btn_outline</item>
+        <item name="android:textColor">@color/text_soft</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
     </style>
 
-    <style name="Widget.FloatingSub.CompactButton" parent="Widget.Material3.Button">
-        <item name="android:layout_height">40dp</item>
-        <item name="android:minHeight">40dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="android:paddingTop">0dp</item>
-        <item name="android:paddingBottom">0dp</item>
-        <item name="android:paddingStart">4dp</item>
-        <item name="android:paddingEnd">4dp</item>
-        <item name="android:minWidth">0dp</item>
-        <item name="android:maxLines">1</item>
-        <item name="android:ellipsize">end</item>
-        <item name="backgroundTint">@color/white</item>
+    <style name="Widget.FloatingSub.Toggle" parent="Widget.FloatingSub.Outline">
+        <item name="android:textColor">@color/quiet_text</item>
+    </style>
+
+    <style name="Widget.FloatingSub.Fill" parent="Widget.FloatingSub.Outline">
+        <item name="android:background">@drawable/btn_fill</item>
         <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:layout_margin">2dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="Widget.FloatingSub.Danger" parent="Widget.FloatingSub.Outline">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:textColor">@color/danger_text</item>
+    </style>
+
+    <style name="Widget.FloatingSub.Segment" parent="android:Widget.TextView">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/btn_segment</item>
+        <item name="android:textColor">@color/text_soft</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.FloatingSub.Primary" parent="android:Widget.TextView">
+        <item name="android:layout_height">52dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/btn_primary</item>
+        <item name="android:textColor">@color/page</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.FloatingSub.TextAction" parent="android:Widget.TextView">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:textColor">@color/text_soft</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
     </style>
 </resources>

@@ -30,7 +30,7 @@ class SubtitlePrefs(context: Context) {
         }
 
     fun verticalPx(density: Float): Int {
-        val fallback = (180f * density).toInt()
+        val fallback = (24f * density).toInt()
         if (!prefs.contains(KEY_Y)) {
             return fallback
         }

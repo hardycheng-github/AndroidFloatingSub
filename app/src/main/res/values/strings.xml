@@ -30,7 +30,7 @@
     <string name="paused_mark">已暫停</string>
     <string name="panel_title">控制</string>
     <string name="more">更多</string>
-    <string name="less">收起</string>
+    <string name="less">收合</string>
     <string name="sync_on">自動同步已開啟。</string>
     <string name="show_chinese">顯示中文</string>
     <string name="hide_chinese">隱藏中文</string>
@@ -54,9 +54,13 @@
     <string name="align_next">下一句</string>
     <string name="mode_auto">跟影片</string>
     <string name="mode_manual">自己計時</string>
+    <string name="mode_auto_caption">跟播放器的進度</string>
+    <string name="mode_manual_caption">這個畫面自己計時</string>
+    <string name="bilingual">中英都顯示</string>
+    <string name="english_only_state">✓ 只顯示英文</string>
     <string name="play">播放</string>
     <string name="pause">暫停</string>
-    <string name="click_through_on">穿透：開</string>
+    <string name="click_through_on">✓ 穿透：開</string>
     <string name="click_through_off">穿透：關</string>
     <string name="english_only_on">只顯示英文：開</string>
     <string name="english_only_off">只顯示英文：關</string>
