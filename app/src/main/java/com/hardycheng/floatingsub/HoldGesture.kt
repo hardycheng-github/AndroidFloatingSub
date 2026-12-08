@@ -4,20 +4,17 @@ import kotlin.math.hypot
 
 class HoldGesture(
     private val touchSlopPx: Int,
-    private val longPressTimeoutMs: Long,
+    private val tapTimeoutMs: Long,
     private val commands: Commands
 ) {
     interface Commands {
-        fun pause()
-        fun resume()
-        fun toggle()
-        fun drag()
+        fun press()
+        fun tap()
+        fun holdRelease()
+        fun cancel()
     }
 
     var isDragging: Boolean = false
-        private set
-
-    var isLongPressed: Boolean = false
         private set
 
     private var active = false
@@ -30,64 +27,42 @@ class HoldGesture(
         downY = y
         downTime = nowMs
         isDragging = false
-        isLongPressed = false
         active = true
+        commands.press()
     }
 
-    fun onMove(x: Float, y: Float, nowMs: Long) {
-        if (!active || isLongPressed) {
+    fun onMove(x: Float, y: Float) {
+        if (!active || isDragging) {
             return
         }
         if (distance(x, y) > touchSlopPx) {
             isDragging = true
-            commands.drag()
-            return
+            commands.cancel()
         }
-        maybeLongPress(nowMs)
-    }
-
-    fun onTick(nowMs: Long) {
-        if (!active || isDragging || isLongPressed) {
-            return
-        }
-        maybeLongPress(nowMs)
     }
 
     fun onUp(x: Float, y: Float, nowMs: Long) {
         if (!active) {
             return
         }
-        if (!isLongPressed && distance(x, y) > touchSlopPx) {
-            isDragging = true
-        }
-        if (!isDragging && !isLongPressed) {
-            maybeLongPress(nowMs)
-        }
-        when {
-            isLongPressed -> commands.resume()
-            isDragging -> Unit
-            else -> commands.toggle()
-        }
         active = false
+        if (isDragging) {
+            return
+        }
+        if (nowMs - downTime < tapTimeoutMs) {
+            commands.tap()
+        } else {
+            commands.holdRelease()
+        }
     }
 
     fun cancel() {
         if (!active) {
             return
         }
-        if (isLongPressed) {
-            commands.resume()
-        }
         active = false
-    }
-
-    private fun maybeLongPress(nowMs: Long) {
-        if (!active || isDragging || isLongPressed) {
-            return
-        }
-        if (nowMs - downTime >= longPressTimeoutMs) {
-            isLongPressed = true
-            commands.pause()
+        if (!isDragging) {
+            commands.cancel()
         }
     }
 

@@ -46,6 +46,7 @@ class OverlayService : Service() {
     private var lastTapMs = 0L
     private var rendered = ""
     private var remainBucket = -1
+    private var pausedBeforePress = false
     private var chromePosted = false
 
     private val uiTick = object : Runnable {
@@ -223,38 +224,30 @@ class OverlayService : Service() {
 
     private fun attachGesture(view: View, onClick: () -> Unit) {
         val slop = ViewConfiguration.get(view.context).scaledTouchSlop
-        val timeout = ViewConfiguration.getLongPressTimeout().toLong()
         val gesture = HoldGesture(
             touchSlopPx = slop,
-            longPressTimeoutMs = timeout,
+            tapTimeoutMs = TAP_MS,
             commands = object : HoldGesture.Commands {
-                override fun pause() = onHoldStart()
-                override fun resume() = onHoldEnd()
-                override fun toggle() = onClick()
-                override fun drag() = Unit
+                override fun press() = onFingerDown()
+                override fun tap() = onFingerTap(onClick)
+                override fun holdRelease() = onFingerHoldRelease()
+                override fun cancel() = onFingerCancel()
             }
         )
-        var tick: Runnable? = null
         view.setOnTouchListener { target, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     target.isPressed = true
                     gesture.onDown(event.x, event.y, event.eventTime)
-                    tick?.let(target::removeCallbacks)
-                    val runnable = Runnable { gesture.onTick(SystemClock.uptimeMillis()) }
-                    tick = runnable
-                    target.postDelayed(runnable, timeout)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    gesture.onMove(event.x, event.y, event.eventTime)
+                    gesture.onMove(event.x, event.y)
                 }
                 MotionEvent.ACTION_UP -> {
-                    tick?.let(target::removeCallbacks)
                     target.isPressed = false
                     gesture.onUp(event.x, event.y, event.eventTime)
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    tick?.let(target::removeCallbacks)
                     target.isPressed = false
                     gesture.cancel()
                 }
@@ -369,17 +362,35 @@ class OverlayService : Service() {
         }
     }
 
-    private fun onHoldStart() {
+    private fun onFingerDown() {
+        pausedBeforePress = bridge.clock.isPaused()
         val cue = currentCue()
         tempChinese = prefs.englishOnly && cue?.hasChinese() == true
         render()
         bridge.requestPause()
     }
 
-    private fun onHoldEnd() {
+    private fun onFingerTap(toggle: () -> Unit) {
         tempChinese = false
-        render()
+        if (pausedBeforePress) {
+            toggle()
+        } else {
+            render()
+        }
+    }
+
+    private fun onFingerHoldRelease() {
+        tempChinese = false
         bridge.requestPlay(fromLongPress = true)
+        render()
+    }
+
+    private fun onFingerCancel() {
+        tempChinese = false
+        if (!pausedBeforePress) {
+            bridge.requestPlay(fromLongPress = true)
+        }
+        render()
     }
 
     private fun currentCue(): SubtitleCue? {
@@ -880,6 +891,7 @@ class OverlayService : Service() {
         private const val OFFSET_HALF_MS = 500L
         private const val OFFSET_TENTH_MS = 100L
         private const val TAP_GAP_MS = 280L
+        private const val TAP_MS = 200L
 
         fun formatOffset(ms: Long): String {
             val sign = if (ms < 0) "-" else "+"
