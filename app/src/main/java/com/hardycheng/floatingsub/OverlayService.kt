@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.net.Uri
@@ -461,13 +462,18 @@ class OverlayService : Service() {
             if (subtitlesVisible) R.drawable.ic_visibility else R.drawable.ic_visibility_off
         )
         controlBinding.buttonVisibility.isSelected = subtitlesVisible
+        tintToggle(controlBinding.buttonVisibility, subtitlesVisible)
         controlBinding.buttonMode.setImageResource(if (auto) R.drawable.ic_sync else R.drawable.ic_timer)
         controlBinding.buttonMode.isSelected = auto
+        tintToggle(controlBinding.buttonMode, auto)
         controlBinding.buttonPlay.setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
         controlBinding.buttonPrev.alpha = if (SrtParser.previousIndex(cues, timeMs) >= 0) 1f else 0.35f
         controlBinding.buttonNext.alpha = if (SrtParser.nextIndex(cues, timeMs) >= 0) 1f else 0.35f
         controlBinding.buttonClickThrough.isSelected = prefs.clickThrough
-        controlBinding.buttonEnglish.isSelected = prefs.englishOnly
+        tintToggle(controlBinding.buttonClickThrough, prefs.clickThrough)
+        val chineseOn = !prefs.englishOnly
+        controlBinding.buttonEnglish.isSelected = chineseOn
+        tintToggle(controlBinding.buttonEnglish, chineseOn)
         handleBinding.handleIcon.setImageResource(
             if (controlsOpen) R.drawable.ic_expand_more else R.drawable.ic_settings
         )
@@ -519,6 +525,11 @@ class OverlayService : Service() {
             .filter { it.isNotEmpty() }
             .take(2)
             .joinToString("\u2002\u2002")
+    }
+
+    private fun tintToggle(view: android.widget.ImageView, on: Boolean) {
+        val color = if (on) R.color.text else R.color.icon_off
+        view.imageTintList = ColorStateList.valueOf(getColor(color))
     }
 
     private fun setText(view: android.widget.TextView, value: String) {
