@@ -11,7 +11,6 @@ class HoldGesture(
         fun press()
         fun tap()
         fun holdRelease()
-        fun cancel()
     }
 
     var isDragging: Boolean = false
@@ -37,7 +36,6 @@ class HoldGesture(
         }
         if (distance(x, y) > touchSlopPx) {
             isDragging = true
-            commands.cancel()
         }
     }
 
@@ -46,10 +44,8 @@ class HoldGesture(
             return
         }
         active = false
-        if (isDragging) {
-            return
-        }
-        if (nowMs - downTime < tapTimeoutMs) {
+        val moved = isDragging || distance(x, y) > touchSlopPx
+        if (!moved && nowMs - downTime < tapTimeoutMs) {
             commands.tap()
         } else {
             commands.holdRelease()
@@ -61,9 +57,6 @@ class HoldGesture(
             return
         }
         active = false
-        if (!isDragging) {
-            commands.cancel()
-        }
     }
 
     private fun distance(x: Float, y: Float): Float {

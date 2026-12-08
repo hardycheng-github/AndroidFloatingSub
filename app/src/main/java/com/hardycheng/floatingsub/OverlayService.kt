@@ -234,7 +234,6 @@ class OverlayService : Service() {
                 override fun press() = onFingerDown()
                 override fun tap() = onFingerTap(onClick)
                 override fun holdRelease() = onFingerHoldRelease()
-                override fun cancel() = onFingerCancel()
             }
         )
         view.setOnTouchListener { target, event ->
@@ -380,14 +379,6 @@ class OverlayService : Service() {
     private fun onFingerHoldRelease() {
         tempChinese = false
         bridge.requestPlay(fromLongPress = true)
-        render()
-    }
-
-    private fun onFingerCancel() {
-        tempChinese = false
-        if (!pausedBeforePress) {
-            bridge.requestPlay(fromLongPress = true)
-        }
         render()
     }
 

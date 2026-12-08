@@ -33,13 +33,36 @@ class HoldGestureTest {
     }
 
     @Test
-    fun dragRestoresWithoutATap() {
+    fun moveKeepsThePressUntilFingerUp() {
         val events = mutableListOf<String>()
         val gesture = gesture(events)
         gesture.onDown(0f, 0f, 0L)
         gesture.onMove(0f, 40f)
-        gesture.onUp(0f, 80f, 800L)
-        assertEquals(listOf("press", "cancel"), events)
+        gesture.onMove(0f, 400f)
+        assertEquals(listOf("press"), events)
+        gesture.onUp(0f, 800f, 800L)
+        assertEquals(listOf("press", "hold"), events)
+    }
+
+    @Test
+    fun leavingTheWindowDoesNotPlayUntilFingerUp() {
+        val events = mutableListOf<String>()
+        val gesture = gesture(events)
+        gesture.onDown(10f, 10f, 0L)
+        gesture.onMove(-80f, -120f)
+        assertEquals(listOf("press"), events)
+        gesture.onUp(-80f, -200f, 500L)
+        assertEquals(listOf("press", "hold"), events)
+    }
+
+    @Test
+    fun cancelDoesNotPlay() {
+        val events = mutableListOf<String>()
+        val gesture = gesture(events)
+        gesture.onDown(0f, 0f, 0L)
+        gesture.onMove(40f, 0f)
+        gesture.cancel()
+        assertEquals(listOf("press"), events)
     }
 
     private fun gesture(events: MutableList<String>): HoldGesture {
@@ -57,10 +80,6 @@ class HoldGestureTest {
 
                 override fun holdRelease() {
                     events += "hold"
-                }
-
-                override fun cancel() {
-                    events += "cancel"
                 }
             }
         )
