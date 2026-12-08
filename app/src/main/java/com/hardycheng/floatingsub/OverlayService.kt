@@ -45,6 +45,7 @@ class OverlayService : Service() {
     private var started = false
     private var lastTapMs = 0L
     private var rendered = ""
+    private var remainBucket = -1
     private var chromePosted = false
 
     private val uiTick = object : Runnable {
@@ -321,17 +322,15 @@ class OverlayService : Service() {
     }
 
     private fun bindAction(view: View, hint: () -> String, click: () -> Unit) {
-        val slop = ViewConfiguration.get(view.context).scaledTouchSlop
+        val slop = ViewConfiguration.get(view.context).scaledTouchSlop.toFloat()
         val timeout = ViewConfiguration.getLongPressTimeout().toLong()
-        var downX = 0f
-        var downY = 0f
+        var downAt = 0L
         var explained = false
         var pending: Runnable? = null
         view.setOnTouchListener { target, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = event.x
-                    downY = event.y
+                    downAt = event.eventTime
                     explained = false
                     target.isPressed = true
                     pending?.let(target::removeCallbacks)
@@ -343,14 +342,20 @@ class OverlayService : Service() {
                     target.postDelayed(runnable, timeout)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val moved = abs(event.x - downX) > slop || abs(event.y - downY) > slop
-                    if (moved) {
+                    val outside = event.x < -slop || event.y < -slop ||
+                        event.x > target.width + slop || event.y > target.height + slop
+                    if (outside) {
                         pending?.let(target::removeCallbacks)
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     pending?.let(target::removeCallbacks)
                     target.isPressed = false
+                    val held = event.eventTime - downAt >= timeout
+                    if (held && !explained) {
+                        explained = true
+                        showHint(hint(), target)
+                    }
                     if (!explained) {
                         click()
                     }
@@ -417,6 +422,7 @@ class OverlayService : Service() {
             prefs.englishOnly,
             controlsOpen
         ).joinToString("|")
+        updateCueLine(cue, timeMs, paused)
         if (signature == rendered) {
             scheduleTick()
             return
@@ -458,6 +464,35 @@ class OverlayService : Service() {
             if (controlsOpen) R.string.collapse else R.string.adjust
         )
         scheduleTick()
+    }
+
+    private fun updateCueLine(cue: SubtitleCue?, timeMs: Long, paused: Boolean) {
+        val track = subtitleBinding.cueTrack
+        val fill = subtitleBinding.cueRemain
+        val show = cue != null && subtitlesVisible && cue.endMs > cue.startMs
+        val visibility = if (show) View.VISIBLE else View.INVISIBLE
+        if (track.visibility != visibility) {
+            track.visibility = visibility
+        }
+        if (fill.visibility != visibility) {
+            fill.visibility = visibility
+        }
+        if (cue == null || !show) {
+            remainBucket = -1
+            return
+        }
+        val color = if (paused) getColor(R.color.pause) else getColor(R.color.text)
+        if (fill.tag != color) {
+            fill.setBackgroundColor(color)
+            fill.tag = color
+        }
+        val bucket = CueRemain.bucket(CueRemain.fraction(timeMs, cue.startMs, cue.endMs))
+        if (bucket == remainBucket) {
+            return
+        }
+        remainBucket = bucket
+        fill.pivotX = 0f
+        fill.scaleX = bucket.toFloat() / CueRemain.STEPS
     }
 
     private fun previousLines(timeMs: Long): String {
@@ -562,7 +597,7 @@ class OverlayService : Service() {
             windowManager.updateViewLayout(handleBinding.root, handleParams)
         }
         val endPad = handleBinding.root.width + (12f * density).toInt()
-        val root = subtitleBinding.subtitleRoot
+        val root = subtitleBinding.subtitleBody
         if (root.paddingEnd != endPad) {
             root.setPadding(
                 (12f * density).toInt(),
