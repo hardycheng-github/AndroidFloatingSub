@@ -507,10 +507,12 @@ class OverlayService : Service() {
     }
 
     private fun previousLines(timeMs: Long): String {
+        val swapToChinese = prefs.englishOnly && tempChinese
         val raw = SrtParser.fadedPreviousText(
             cues,
             timeMs,
-            includeChinese = !prefs.englishOnly
+            includeChinese = !prefs.englishOnly,
+            chineseOnly = swapToChinese
         )
         return raw.split('\n')
             .map { it.trim() }

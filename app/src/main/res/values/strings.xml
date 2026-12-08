@@ -15,7 +15,7 @@
     <string name="start_service">啟動字幕</string>
     <string name="stop_service">停止字幕</string>
     <string name="hint_tap">點字幕：暫停或繼續。</string>
-    <string name="hint_hold">只顯示英文時，按下字幕會改成中文。放開後繼續。</string>
+    <string name="hint_hold">只顯示英文時，按下字幕會把上一句和這句都改成中文。放開後繼續。</string>
     <string name="hint_dot">點齒輪開啟控制。長按圖示可看說明。拖曳可移動。</string>
     <string name="hint_adjust">開啟控制。拖曳可上下移動。</string>
     <string name="hint_offset_minus_half">字幕提早 0.5 秒</string>
