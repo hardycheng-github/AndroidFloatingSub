@@ -64,8 +64,8 @@
     <string name="mode_manual">自己計時</string>
     <string name="mode_auto_caption">跟播放器的進度</string>
     <string name="mode_manual_caption">這個畫面自己計時</string>
-    <string name="bilingual">中英都顯示</string>
-    <string name="english_only_state">✓ 只顯示英文</string>
+    <string name="bilingual">中文顯示中</string>
+    <string name="english_only_state">只顯示英文</string>
     <string name="play">播放</string>
     <string name="pause">暫停</string>
     <string name="click_through_on">✓ 穿透：開</string>
