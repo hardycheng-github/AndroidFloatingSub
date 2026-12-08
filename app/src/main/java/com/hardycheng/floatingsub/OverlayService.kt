@@ -3,8 +3,10 @@ package com.hardycheng.floatingsub
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ComponentCallbacks
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.net.Uri
@@ -51,6 +53,18 @@ class OverlayService : Service() {
     private var remainBucket = -1
     private var pausedBeforePress = false
     private var chromePosted = false
+    private var preferredY = 0
+
+    private val screenCallback = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            if (!this@OverlayService::subtitleBinding.isInitialized) {
+                return
+            }
+            subtitleBinding.root.post { layoutChrome() }
+        }
+
+        override fun onLowMemory() = Unit
+    }
 
     private val uiTick = object : Runnable {
         override fun run() {
@@ -65,6 +79,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        registerComponentCallbacks(screenCallback)
         startInForeground()
         val uriText = prefs.uri
         if (uriText.isNullOrBlank()) {
@@ -79,6 +94,7 @@ class OverlayService : Service() {
             stopSelf()
             return
         }
+        preferredY = prefs.verticalPx(resources.displayMetrics.density)
         bridge.clock.offsetMs = prefs.offsetMs
         bridge.onUncontrollable = { toast(getString(R.string.cannot_control_player)) }
         windowManager = getSystemService(WindowManager::class.java)
@@ -97,6 +113,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterComponentCallbacks(screenCallback)
         started = false
         running = false
         sendBroadcast(Intent(ACTION_CHANGED).setPackage(packageName))
@@ -140,10 +157,9 @@ class OverlayService : Service() {
     private fun addWindows() {
         val density = resources.displayMetrics.density
         val screenW = resources.displayMetrics.widthPixels
-        val inset = (24f * density).toInt()
-        val barW = (screenW - inset * 2).coerceAtMost((560f * density).toInt()).coerceAtLeast(1)
-        val panelW = (360f * density).toInt().coerceAtMost(screenW - inset * 2).coerceAtLeast(1)
-        val y = prefs.verticalPx(density)
+        val barW = barWidthPx(screenW, density)
+        val panelW = panelWidthPx(screenW, density)
+        val y = preferredY
         val inflater = LayoutInflater.from(this)
         subtitleBinding = OverlaySubtitleBinding.inflate(inflater)
         controlBinding = OverlayControlsBinding.inflate(inflater)
@@ -619,16 +635,14 @@ class OverlayService : Service() {
     }
 
     private fun moveVertical(y: Int, save: Boolean) {
-        val max = resources.displayMetrics.heightPixels
-        val next = y.coerceIn(0, max)
-        if (subtitleParams.y == next) {
+        val next = y.coerceAtLeast(0)
+        if (preferredY == next) {
             return
         }
-        subtitleParams.y = next
-        windowManager.updateViewLayout(subtitleBinding.root, subtitleParams)
+        preferredY = next
         layoutChrome()
         if (save) {
-            prefs.setVerticalPx(next)
+            prefs.setVerticalPx(preferredY)
         }
     }
 
@@ -653,16 +667,28 @@ class OverlayService : Service() {
         val density = resources.displayMetrics.density
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        val inset = (24f * density).toInt()
-        val barW = (screenW - inset * 2).coerceAtMost((560f * density).toInt()).coerceAtLeast(1)
-        if (subtitleParams.width != barW) {
+        val barW = barWidthPx(screenW, density)
+        val widthChanged = subtitleParams.width != barW
+        if (widthChanged) {
             subtitleParams.width = barW
             windowManager.updateViewLayout(subtitleBinding.root, subtitleParams)
+            subtitleBinding.root.post { render() }
         }
         val barH = subtitleBinding.root.height
         val handleH = handleBinding.root.height
         if (barH == 0 || handleH == 0) {
             return
+        }
+        val margin = (24f * density).toInt()
+        val panelExtra = if (controlsOpen && controlBinding.root.height > 0) {
+            controlBinding.root.height + (8f * density).toInt()
+        } else {
+            0
+        }
+        val fittedY = clampedOffsetFromBottom(preferredY, screenH, barH + panelExtra, margin)
+        if (subtitleParams.y != fittedY) {
+            subtitleParams.y = fittedY
+            windowManager.updateViewLayout(subtitleBinding.root, subtitleParams)
         }
         val side = (screenW - barW) / 2
         val handleY = subtitleParams.y + ((barH - handleH) / 2).coerceAtLeast(0)
@@ -679,7 +705,7 @@ class OverlayService : Service() {
         if (root.paddingStart != endPad || root.paddingEnd != endPad || root.paddingTop != topPad) {
             root.setPadding(endPad, topPad, endPad, bottomPad)
         }
-        val panelW = (360f * density).toInt().coerceAtMost(screenW - inset * 2)
+        val panelW = panelWidthPx(screenW, density)
         if (!controlsOpen) {
             if (controlBinding.root.visibility != View.GONE) {
                 controlBinding.root.visibility = View.GONE

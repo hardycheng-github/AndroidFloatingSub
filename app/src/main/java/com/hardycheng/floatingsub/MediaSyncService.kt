@@ -65,7 +65,8 @@ class MediaSyncService : NotificationListenerService() {
                 val state = controller.playbackState
                 SessionCandidate(
                     packageName = controller.packageName,
-                    playing = state?.state == PlaybackState.STATE_PLAYING,
+                    playing = state?.state == PlaybackState.STATE_PLAYING ||
+                        state?.state == PlaybackState.STATE_BUFFERING,
                     positionKnown = state != null &&
                         state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN
                 )
@@ -74,7 +75,8 @@ class MediaSyncService : NotificationListenerService() {
             val bridge = MediaBridge.instance
             bridge.controller = chosen
             val state = chosen?.playbackState
-            val playing = state?.state == PlaybackState.STATE_PLAYING
+            val playing = state?.state == PlaybackState.STATE_PLAYING ||
+                state?.state == PlaybackState.STATE_BUFFERING
             if (state != null && state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN) {
                 bridge.onProgress(state)
             } else {
@@ -112,6 +114,20 @@ internal fun chooseSessionIndex(sessions: List<SessionCandidate>): Int {
     return firstUsable(sessions, sessions.indices.toList())
 }
 
+internal fun alignUpdateElapsed(lastUpdate: Long, nowElapsedMs: Long, nowWallMs: Long): Long {
+    if (lastUpdate <= 0L) {
+        return 0L
+    }
+    if (lastUpdate <= nowElapsedMs + ELAPSED_SKEW_MS) {
+        return lastUpdate
+    }
+    val wallAge = nowWallMs - lastUpdate
+    if (wallAge in -ELAPSED_SKEW_MS..WALL_CLOCK_MAX_AGE_MS) {
+        return nowElapsedMs - wallAge
+    }
+    return lastUpdate
+}
+
 internal fun estimateMediaPosition(
     positionMs: Long,
     lastUpdateElapsedMs: Long,
@@ -126,8 +142,12 @@ internal fun estimateMediaPosition(
     if (elapsed <= 0L) {
         return positionMs
     }
-    return positionMs + (elapsed * playbackSpeed).toLong()
+    val rate = if (playbackSpeed > 0f) playbackSpeed else 1f
+    return positionMs + (elapsed * rate).toLong()
 }
+
+private const val ELAPSED_SKEW_MS = 5_000L
+private const val WALL_CLOCK_MAX_AGE_MS = 60_000L
 
 private fun firstUsable(sessions: List<SessionCandidate>, indexes: List<Int>): Int {
     val playing = indexes.firstOrNull { index ->

@@ -18,6 +18,8 @@ class PlaybackClock {
     private var started = false
     private var lastCommand: Command? = null
     private var lastCommandElapsedMs = 0L
+    private var lastAppliedPositionMs = Long.MIN_VALUE
+    private var notPlayingSinceMs = -1L
 
     fun isPaused(): Boolean = paused
 
@@ -125,10 +127,31 @@ class PlaybackClock {
         if (shouldIgnoreMedia(playing, now)) {
             return
         }
+        if (playing) {
+            notPlayingSinceMs = -1L
+            val sameSample = started && !paused && positionMs == lastAppliedPositionMs
+            if (!sameSample) {
+                anchorPositionMs = positionMs
+                anchorElapsedMs = now
+                lastAppliedPositionMs = positionMs
+            }
+            speed = if (lastSpeed > 0f) lastSpeed else 1f
+            paused = false
+            started = true
+            return
+        }
+        if (notPlayingSinceMs < 0L) {
+            notPlayingSinceMs = now
+        }
+        val pauseConfirmed = paused || now - notPlayingSinceMs >= PAUSE_CONFIRM_MS
+        if (!pauseConfirmed) {
+            return
+        }
         anchorPositionMs = positionMs
         anchorElapsedMs = now
-        speed = lastSpeed
-        paused = !playing
+        lastAppliedPositionMs = positionMs
+        speed = if (lastSpeed > 0f) lastSpeed else 1f
+        paused = true
         started = true
     }
 
@@ -144,5 +167,6 @@ class PlaybackClock {
 
     companion object {
         const val TRUST_WINDOW_MS = 1_500L
+        const val PAUSE_CONFIRM_MS = 400L
     }
 }

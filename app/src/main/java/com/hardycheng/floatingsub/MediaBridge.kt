@@ -80,14 +80,19 @@ class MediaBridge {
             cancelPending()
             controller?.transportControls?.play()
         }
-        val playing = state.state == PlaybackState.STATE_PLAYING
+        val playing = state.state == PlaybackState.STATE_PLAYING ||
+            state.state == PlaybackState.STATE_BUFFERING
+        val now = SystemClock.elapsedRealtime()
         progress = ProgressSample(
             positionMs = state.position,
-            lastUpdateElapsedMs = state.lastPositionUpdateTime,
+            lastUpdateElapsedMs = alignUpdateElapsed(
+                lastUpdate = state.lastPositionUpdateTime,
+                nowElapsedMs = now,
+                nowWallMs = System.currentTimeMillis()
+            ),
             speed = state.playbackSpeed,
             playing = playing
         )
-        val now = SystemClock.elapsedRealtime()
         clock.onMedia(
             positionKnown = true,
             positionMs = estimatedPositionMs(now),

@@ -29,6 +29,39 @@ class MediaProgressTest {
     }
 
     @Test
+    fun playingWithZeroSpeedStillAdvances() {
+        val estimated = estimateMediaPosition(
+            positionMs = 10_000L,
+            lastUpdateElapsedMs = 1_000L,
+            playbackSpeed = 0f,
+            playing = true,
+            nowElapsedMs = 1_500L
+        )
+        assertEquals(10_500L, estimated)
+    }
+
+    @Test
+    fun wallClockUpdateAdvances() {
+        val nowElapsed = 10_000L
+        val nowWall = 1_700_000_000_000L
+        val aligned = alignUpdateElapsed(nowWall - 400L, nowElapsed, nowWall)
+        val estimated = estimateMediaPosition(
+            positionMs = 10_000L,
+            lastUpdateElapsedMs = aligned,
+            playbackSpeed = 1f,
+            playing = true,
+            nowElapsedMs = nowElapsed
+        )
+        assertEquals(10_400L, estimated)
+    }
+
+    @Test
+    fun elapsedUpdateIsNotConverted() {
+        val aligned = alignUpdateElapsed(1_000L, 1_400L, 1_700_000_000_000L)
+        assertEquals(1_000L, aligned)
+    }
+
+    @Test
     fun missingUpdateTimeDoesNotJump() {
         val estimated = estimateMediaPosition(
             positionMs = 10_000L,
