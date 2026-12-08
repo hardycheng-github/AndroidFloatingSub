@@ -11,8 +11,8 @@ android {
         applicationId = "com.hardycheng.floatingsub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 8
+        versionName = "Build 8"
     }
 
     buildFeatures {
