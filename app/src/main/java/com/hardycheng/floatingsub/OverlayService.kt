@@ -136,7 +136,7 @@ class OverlayService : Service() {
     private fun addWindows() {
         val density = resources.displayMetrics.density
         val screenW = resources.displayMetrics.widthPixels
-        val inset = (12f * density).toInt()
+        val inset = (24f * density).toInt()
         val barW = (screenW - inset * 2).coerceAtMost((560f * density).toInt()).coerceAtLeast(1)
         val panelW = (360f * density).toInt().coerceAtMost(screenW - inset * 2).coerceAtLeast(1)
         val y = prefs.verticalPx(density)
@@ -428,16 +428,19 @@ class OverlayService : Service() {
             return
         }
         rendered = signature
-        val showBar = showEnglish || showChinese
+        val swapToChinese = prefs.englishOnly && tempChinese && cue?.hasChinese() == true
+        val showChineseLine = showChinese && !swapToChinese
+        val showBar = showEnglish || showChinese || swapToChinese
         setText(subtitleBinding.previousText, previous)
         subtitleBinding.previousText.visibility = if (showBar) View.VISIBLE else View.GONE
-        subtitleBinding.englishText.visibility = if (showEnglish) View.VISIBLE else View.GONE
-        subtitleBinding.chineseText.visibility = if (showChinese) View.VISIBLE else View.GONE
-        if (showEnglish) {
-            setText(subtitleBinding.englishText, cue?.english ?: "")
+        subtitleBinding.englishText.visibility = if (showEnglish || swapToChinese) View.VISIBLE else View.GONE
+        subtitleBinding.chineseText.visibility = if (showChineseLine) View.VISIBLE else View.GONE
+        if (showEnglish || swapToChinese) {
+            val primary = if (swapToChinese) cue?.chinese.orEmpty() else cue?.english.orEmpty()
+            setText(subtitleBinding.englishText, primary)
         }
-        if (showChinese) {
-            setText(subtitleBinding.chineseText, cue?.chinese ?: "")
+        if (showChineseLine) {
+            setText(subtitleBinding.chineseText, cue?.chinese.orEmpty())
         }
         subtitleBinding.pauseMark.visibility = if (showBar && paused) View.VISIBLE else View.GONE
         if (showBar && subtitleBinding.subtitleRoot.background == null) {
@@ -499,7 +502,7 @@ class OverlayService : Service() {
         val raw = SrtParser.fadedPreviousText(
             cues,
             timeMs,
-            includeChinese = !prefs.englishOnly || tempChinese
+            includeChinese = !prefs.englishOnly
         )
         return raw.split('\n')
             .map { it.trim() }
@@ -577,7 +580,7 @@ class OverlayService : Service() {
         val density = resources.displayMetrics.density
         val screenW = resources.displayMetrics.widthPixels
         val screenH = resources.displayMetrics.heightPixels
-        val inset = (12f * density).toInt()
+        val inset = (24f * density).toInt()
         val barW = (screenW - inset * 2).coerceAtMost((560f * density).toInt()).coerceAtLeast(1)
         if (subtitleParams.width != barW) {
             subtitleParams.width = barW
@@ -601,9 +604,9 @@ class OverlayService : Service() {
         if (root.paddingEnd != endPad) {
             root.setPadding(
                 (12f * density).toInt(),
-                (8f * density).toInt(),
+                (12f * density).toInt(),
                 endPad,
-                (8f * density).toInt()
+                (4f * density).toInt()
             )
         }
         val panelW = (360f * density).toInt().coerceAtMost(screenW - inset * 2)
@@ -801,8 +804,22 @@ class OverlayService : Service() {
             place.getLocationOnScreen(loc)
             val screenW = resources.displayMetrics.widthPixels
             val margin = (8f * resources.displayMetrics.density).toInt()
-            val right = (loc[0] + place.width).coerceAtMost(screenW - margin)
-            val left = (right - tip.width).coerceAtLeast(margin)
+            val limit = IntArray(2)
+            val limitView = if (controlsOpen && controlBinding.root.width > 0) {
+                controlBinding.root
+            } else {
+                subtitleBinding.root
+            }
+            limitView.getLocationOnScreen(limit)
+            val clampLeft = limit[0].coerceAtLeast(margin)
+            val clampRight = (limit[0] + limitView.width).coerceAtMost(screenW - margin)
+            var right = (loc[0] + place.width).coerceAtMost(clampRight)
+            var left = right - tip.width
+            if (left < clampLeft) {
+                left = clampLeft
+                right = (left + tip.width).coerceAtMost(clampRight)
+                left = right - tip.width
+            }
             params.x = left + tip.width / 2 - screenW / 2
             try {
                 windowManager.updateViewLayout(tip, params)

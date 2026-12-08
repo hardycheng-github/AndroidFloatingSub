@@ -79,8 +79,8 @@
     <style name="Widget.FloatingSub.TextAction" parent="android:Widget.TextView">
         <item name="android:layout_height">48dp</item>
         <item name="android:gravity">center</item>
-        <item name="android:background">@android:color/transparent</item>
-        <item name="android:textColor">@color/text_soft</item>
+        <item name="android:background">@drawable/btn_outline</item>
+        <item name="android:textColor">@color/text_meta</item>
         <item name="android:textSize">16sp</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:clickable">true</item>

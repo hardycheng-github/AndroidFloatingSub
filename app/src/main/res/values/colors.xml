@@ -7,6 +7,7 @@
     <color name="text">#FFFFFF</color>
     <color name="text_soft">#F2F2F2</color>
     <color name="text_dim">#9A9A9A</color>
+    <color name="text_meta">#A1A1A6</color>
     <color name="text_quiet">#C7C7CC</color>
     <color name="fill">#FFFFFF</color>
     <color name="fill_pressed">#D1D1D6</color>

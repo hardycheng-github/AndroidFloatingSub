@@ -28,11 +28,6 @@
             style="@style/Widget.FloatingSub.Segment"
             android:text="@string/offset_minus_tenth" />
 
-        <View
-            android:layout_width="1dp"
-            android:layout_height="match_parent"
-            android:background="@color/line" />
-
         <TextView
             android:id="@+id/textOffset"
             android:layout_width="0dp"
@@ -41,13 +36,8 @@
             android:fontFamily="sans-serif"
             android:fontFeatureSettings="tnum"
             android:gravity="center"
-            android:textColor="@color/text_soft"
+            android:textColor="@color/text_meta"
             android:textSize="12sp" />
-
-        <View
-            android:layout_width="1dp"
-            android:layout_height="match_parent"
-            android:background="@color/line" />
 
         <TextView
             android:id="@+id/buttonPlusTenth"
