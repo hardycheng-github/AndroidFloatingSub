@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.net.Uri
@@ -18,11 +19,15 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.hardycheng.floatingsub.databinding.OverlayControlsBinding
+import com.hardycheng.floatingsub.databinding.OverlayHandleBinding
 import com.hardycheng.floatingsub.databinding.OverlaySubtitleBinding
+import kotlin.math.abs
 import java.io.ByteArrayOutputStream
 
 class OverlayService : Service() {
@@ -32,15 +37,20 @@ class OverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var subtitleBinding: OverlaySubtitleBinding
     private lateinit var controlBinding: OverlayControlsBinding
+    private lateinit var handleBinding: OverlayHandleBinding
     private lateinit var subtitleParams: WindowManager.LayoutParams
-    private lateinit var dotParams: WindowManager.LayoutParams
+    private lateinit var panelParams: WindowManager.LayoutParams
+    private lateinit var handleParams: WindowManager.LayoutParams
     private var cues: List<SubtitleCue> = emptyList()
     private var subtitlesVisible = true
     private var tempChinese = false
     private var controlsOpen = false
     private var started = false
     private var lastTapMs = 0L
-    private var userAskedPause = false
+    private var rendered = ""
+    private var remainBucket = -1
+    private var pausedBeforePress = false
+    private var chromePosted = false
 
     private val uiTick = object : Runnable {
         override fun run() {
@@ -48,7 +58,6 @@ class OverlayService : Service() {
                 return
             }
             render()
-            handler.postDelayed(this, UI_MS)
         }
     }
 
@@ -75,7 +84,7 @@ class OverlayService : Service() {
         windowManager = getSystemService(WindowManager::class.java)
         addWindows()
         if (!bridge.hasMedia()) {
-            bridge.clock.seekPaused(0L, SystemClock.elapsedRealtime())
+            bridge.clock.userPlay(SystemClock.elapsedRealtime())
         }
         running = true
         sendBroadcast(Intent(ACTION_CHANGED).setPackage(packageName))
@@ -92,11 +101,14 @@ class OverlayService : Service() {
         running = false
         sendBroadcast(Intent(ACTION_CHANGED).setPackage(packageName))
         handler.removeCallbacks(uiTick)
+        handler.removeCallbacks(clearTip)
+        removeTip()
         if (bridge.onUncontrollable != null) {
             bridge.onUncontrollable = null
         }
         removeWindow(subtitleBindingOrNull())
         removeWindow(controlBindingOrNull())
+        removeWindow(handleBindingOrNull())
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -126,51 +138,77 @@ class OverlayService : Service() {
     }
 
     private fun addWindows() {
-        val y = prefs.verticalPx(resources.displayMetrics.density)
-        subtitleBinding = OverlaySubtitleBinding.inflate(LayoutInflater.from(this))
-        controlBinding = OverlayControlsBinding.inflate(LayoutInflater.from(this))
+        val density = resources.displayMetrics.density
+        val screenW = resources.displayMetrics.widthPixels
+        val inset = (24f * density).toInt()
+        val barW = (screenW - inset * 2).coerceAtMost((560f * density).toInt()).coerceAtLeast(1)
+        val panelW = (360f * density).toInt().coerceAtMost(screenW - inset * 2).coerceAtLeast(1)
+        val y = prefs.verticalPx(density)
+        val inflater = LayoutInflater.from(this)
+        subtitleBinding = OverlaySubtitleBinding.inflate(inflater)
+        controlBinding = OverlayControlsBinding.inflate(inflater)
+        handleBinding = OverlayHandleBinding.inflate(inflater)
         subtitleParams = overlayParams(
-            width = WindowManager.LayoutParams.MATCH_PARENT,
-            gravity = Gravity.BOTTOM,
+            width = barW,
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
             flags = subtitleFlags(),
             y = y
         )
-        dotParams = overlayParams(
+        panelParams = overlayParams(
+            width = panelW,
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            y = y
+        )
+        handleParams = overlayParams(
             width = WindowManager.LayoutParams.WRAP_CONTENT,
             gravity = Gravity.BOTTOM or Gravity.END,
             flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             y = y
         )
         subtitleBinding.root.isClickable = true
-        controlBinding.dot.isClickable = true
+        handleBinding.root.isClickable = true
+        controlBinding.root.visibility = View.GONE
         windowManager.addView(subtitleBinding.root, subtitleParams)
-        windowManager.addView(controlBinding.root, dotParams)
-        attachGesture(subtitleBinding.root, allowDrag = false, onClick = { togglePlayback() })
-        attachGesture(controlBinding.dot, allowDrag = true, onClick = { setControlsOpen(!controlsOpen) })
-        controlBinding.buttonVisibility.setOnClickListener {
+        windowManager.addView(controlBinding.root, panelParams)
+        windowManager.addView(handleBinding.root, handleParams)
+        attachGesture(subtitleBinding.root, onClick = { togglePlayback() })
+        attachDrag(handleBinding.root)
+        subtitleBinding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> requestChrome() }
+        controlBinding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> requestChrome() }
+        bindAction(controlBinding.buttonVisibility, { getString(if (subtitlesVisible) R.string.state_subtitles_on else R.string.state_subtitles_off) }) {
             subtitlesVisible = !subtitlesVisible
             render()
         }
-        controlBinding.buttonMinusHalf.setOnClickListener { changeOffset(-OFFSET_HALF_MS) }
-        controlBinding.buttonMinusTenth.setOnClickListener { changeOffset(-OFFSET_TENTH_MS) }
-        controlBinding.buttonPlusTenth.setOnClickListener { changeOffset(OFFSET_TENTH_MS) }
-        controlBinding.buttonPlusHalf.setOnClickListener { changeOffset(OFFSET_HALF_MS) }
-        controlBinding.buttonPrev.setOnClickListener { alignCue(next = false) }
-        controlBinding.buttonNext.setOnClickListener { alignCue(next = true) }
-        controlBinding.buttonMode.setOnClickListener { toggleMode() }
-        controlBinding.buttonPlay.setOnClickListener { togglePlayback() }
-        controlBinding.buttonClickThrough.setOnClickListener { toggleClickThrough() }
-        controlBinding.buttonEnglish.setOnClickListener { toggleEnglishOnly() }
-        controlBinding.buttonClose.setOnClickListener { stopSelf() }
-        controlBinding.buttonCollapse.setOnClickListener { setControlsOpen(false) }
-        controlBinding.buttonMore.setOnClickListener {
-            val show = controlBinding.moreGroup.visibility != View.VISIBLE
-            controlBinding.moreGroup.visibility = if (show) View.VISIBLE else View.GONE
-            controlBinding.buttonMore.text = getString(if (show) R.string.less else R.string.more)
-            controlBinding.root.post { placeControls() }
+        bindAction(controlBinding.buttonMinusHalf, { getString(R.string.hint_offset_minus_half) }) {
+            changeOffset(-OFFSET_HALF_MS)
         }
+        bindAction(controlBinding.buttonMinusTenth, { getString(R.string.hint_offset_minus_tenth) }) {
+            changeOffset(-OFFSET_TENTH_MS)
+        }
+        bindAction(controlBinding.buttonPlusTenth, { getString(R.string.hint_offset_plus_tenth) }) {
+            changeOffset(OFFSET_TENTH_MS)
+        }
+        bindAction(controlBinding.buttonPlusHalf, { getString(R.string.hint_offset_plus_half) }) {
+            changeOffset(OFFSET_HALF_MS)
+        }
+        bindAction(controlBinding.buttonPrev, { getString(R.string.align_prev) }) { alignCue(next = false) }
+        bindAction(controlBinding.buttonNext, { getString(R.string.align_next) }) { alignCue(next = true) }
+        bindAction(controlBinding.buttonMode, { getString(if (bridge.clock.mode == PlaybackClock.Mode.AUTO) R.string.mode_auto else R.string.mode_manual) }) {
+            toggleMode()
+        }
+        bindAction(controlBinding.buttonPlay, { getString(if (bridge.clock.isPaused()) R.string.play else R.string.pause) }) {
+            togglePlayback()
+        }
+        bindAction(controlBinding.buttonClickThrough, { getString(if (prefs.clickThrough) R.string.click_through_on else R.string.click_through_off) }) {
+            toggleClickThrough()
+        }
+        bindAction(controlBinding.buttonEnglish, { getString(if (prefs.englishOnly) R.string.english_only_state else R.string.bilingual) }) {
+            toggleEnglishOnly()
+        }
+        bindAction(controlBinding.buttonClose, { getString(R.string.hint_close) }) { stopSelf() }
         render()
-        subtitleBinding.root.post { placeControls() }
+        requestChrome()
     }
 
     private fun overlayParams(width: Int, gravity: Int, flags: Int, y: Int): WindowManager.LayoutParams {
@@ -183,50 +221,37 @@ class OverlayService : Service() {
         ).apply {
             this.gravity = gravity
             this.y = y
+            alpha = 1f
         }
     }
 
-    private fun attachGesture(view: View, allowDrag: Boolean, onClick: () -> Unit) {
+    private fun attachGesture(view: View, onClick: () -> Unit) {
         val slop = ViewConfiguration.get(view.context).scaledTouchSlop
-        val timeout = ViewConfiguration.getLongPressTimeout().toLong()
         val gesture = HoldGesture(
             touchSlopPx = slop,
-            longPressTimeoutMs = timeout,
+            tapTimeoutMs = TAP_MS,
             commands = object : HoldGesture.Commands {
-                override fun pause() = onHoldStart()
-                override fun resume() = onHoldEnd()
-                override fun toggle() = onClick()
-                override fun drag() = Unit
+                override fun press() = onFingerDown()
+                override fun tap() = onFingerTap(onClick)
+                override fun holdRelease() = onFingerHoldRelease()
+                override fun cancel() = onFingerCancel()
             }
         )
-        var downRawY = 0f
-        var originY = 0
-        var tick: Runnable? = null
         view.setOnTouchListener { target, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downRawY = event.rawY
-                    originY = subtitleParams.y
+                    target.isPressed = true
                     gesture.onDown(event.x, event.y, event.eventTime)
-                    tick?.let(target::removeCallbacks)
-                    val runnable = Runnable { gesture.onTick(SystemClock.uptimeMillis()) }
-                    tick = runnable
-                    target.postDelayed(runnable, timeout)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    gesture.onMove(event.x, event.y, event.eventTime)
-                    if (allowDrag && gesture.isDragging) {
-                        tick?.let(target::removeCallbacks)
-                        val next = originY - (event.rawY - downRawY).toInt()
-                        moveVertical(next)
-                    }
+                    gesture.onMove(event.x, event.y)
                 }
                 MotionEvent.ACTION_UP -> {
-                    tick?.let(target::removeCallbacks)
+                    target.isPressed = false
                     gesture.onUp(event.x, event.y, event.eventTime)
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    tick?.let(target::removeCallbacks)
+                    target.isPressed = false
                     gesture.cancel()
                 }
             }
@@ -234,17 +259,136 @@ class OverlayService : Service() {
         }
     }
 
-    private fun onHoldStart() {
+    private fun attachDrag(view: View) {
+        val slop = ViewConfiguration.get(view.context).scaledTouchSlop
+        val timeout = ViewConfiguration.getLongPressTimeout().toLong()
+        var downRawY = 0f
+        var originY = 0
+        var dragging = false
+        var explained = false
+        var hint: Runnable? = null
+        view.setOnTouchListener { target, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawY = event.rawY
+                    originY = subtitleParams.y
+                    dragging = false
+                    explained = false
+                    handleBinding.handleIcon.isPressed = true
+                    hint?.let(target::removeCallbacks)
+                    val runnable = Runnable {
+                        if (!dragging) {
+                            explained = true
+                            val message = if (controlsOpen) R.string.collapse else R.string.hint_adjust
+                            showHint(getString(message), handleBinding.handleIcon)
+                        }
+                    }
+                    hint = runnable
+                    target.postDelayed(runnable, timeout)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val delta = downRawY - event.rawY
+                    if (!dragging && abs(delta) > slop) {
+                        dragging = true
+                        hint?.let(target::removeCallbacks)
+                    }
+                    if (dragging) {
+                        moveVertical(originY + delta.toInt(), save = false)
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    hint?.let(target::removeCallbacks)
+                    handleBinding.handleIcon.isPressed = false
+                    if (dragging) {
+                        prefs.setVerticalPx(subtitleParams.y)
+                    } else if (!explained) {
+                        setControlsOpen(!controlsOpen)
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    hint?.let(target::removeCallbacks)
+                    handleBinding.handleIcon.isPressed = false
+                    if (dragging) {
+                        prefs.setVerticalPx(subtitleParams.y)
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    private fun bindAction(view: View, hint: () -> String, click: () -> Unit) {
+        val timeout = ViewConfiguration.getLongPressTimeout().toLong()
+        var downAt = 0L
+        var explained = false
+        var pending: Runnable? = null
+        view.setOnTouchListener { target, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downAt = event.eventTime
+                    explained = false
+                    target.isPressed = true
+                    pending?.let(target::removeCallbacks)
+                    val runnable = Runnable {
+                        explained = true
+                        showHint(hint(), target)
+                    }
+                    pending = runnable
+                    target.postDelayed(runnable, timeout)
+                }
+                MotionEvent.ACTION_UP -> {
+                    pending?.let(target::removeCallbacks)
+                    target.isPressed = false
+                    val held = event.eventTime - downAt >= timeout
+                    if (held && !explained) {
+                        explained = true
+                        showHint(hint(), target)
+                    }
+                    if (!explained) {
+                        click()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    pending?.let(target::removeCallbacks)
+                    target.isPressed = false
+                    if (event.eventTime - downAt >= timeout && !explained) {
+                        showHint(hint(), target)
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    private fun onFingerDown() {
+        pausedBeforePress = bridge.clock.isPaused()
         val cue = currentCue()
         tempChinese = prefs.englishOnly && cue?.hasChinese() == true
         render()
         bridge.requestPause()
     }
 
-    private fun onHoldEnd() {
+    private fun onFingerTap(toggle: () -> Unit) {
         tempChinese = false
-        render()
+        if (pausedBeforePress) {
+            toggle()
+        } else {
+            render()
+        }
+    }
+
+    private fun onFingerHoldRelease() {
+        tempChinese = false
         bridge.requestPlay(fromLongPress = true)
+        render()
+    }
+
+    private fun onFingerCancel() {
+        tempChinese = false
+        if (!pausedBeforePress) {
+            bridge.requestPlay(fromLongPress = true)
+        }
+        render()
     }
 
     private fun currentCue(): SubtitleCue? {
@@ -270,63 +414,197 @@ class OverlayService : Service() {
         val showEnglish = subtitlesVisible && cue != null && cue.english.isNotEmpty()
         val showChinese = subtitlesVisible && cue != null &&
             if (prefs.englishOnly) tempChinese && cue.hasChinese() else cue.hasChinese()
-        val previous = if (subtitlesVisible) {
-            SrtParser.fadedPreviousText(cues, timeMs, includeChinese = !prefs.englishOnly || tempChinese)
+        val (previousEnglish, previousChinese) = previousPair(timeMs)
+        val previous = previousEnglish + "\n" + previousChinese
+        val paused = bridge.clock.isPaused()
+        val auto = bridge.clock.mode == PlaybackClock.Mode.AUTO
+        val signature = listOf(
+            showEnglish,
+            showChinese,
+            cue?.english,
+            cue?.chinese,
+            previous,
+            paused,
+            subtitlesVisible,
+            bridge.clock.offsetMs,
+            auto,
+            prefs.clickThrough,
+            prefs.englishOnly,
+            controlsOpen
+        ).joinToString("|")
+        updateCueLine(cue, timeMs, paused)
+        if (signature == rendered) {
+            scheduleTick()
+            return
+        }
+        rendered = signature
+        val swapToChinese = prefs.englishOnly && tempChinese && cue?.hasChinese() == true
+        val showChineseLine = showChinese && !swapToChinese
+        val showBar = showEnglish || showChinese || swapToChinese
+        setText(subtitleBinding.previousEnglish, previousEnglish)
+        setText(subtitleBinding.previousChinese, previousChinese)
+        applyStableLine(subtitleBinding.previousEnglish, prefs.englishOnly)
+        applyStableLine(subtitleBinding.englishText, prefs.englishOnly)
+        subtitleBinding.englishText.minHeight = if (prefs.englishOnly) {
+            (28f * resources.displayMetrics.density).toInt()
         } else {
-            ""
+            0
         }
-        subtitleBinding.previousText.visibility = if (previous.isNotEmpty()) View.VISIBLE else View.GONE
-        if (previous.isNotEmpty()) {
-            subtitleBinding.previousText.text = previous
+        val showPrevious = showBar && (previousEnglish.isNotEmpty() || previousChinese.isNotEmpty())
+        subtitleBinding.previousEnglish.visibility =
+            if (showBar && previousEnglish.isNotEmpty()) View.VISIBLE else View.GONE
+        subtitleBinding.previousChinese.visibility =
+            if (showBar && previousChinese.isNotEmpty()) View.VISIBLE else View.GONE
+        val gap = if (showPrevious) (10f * resources.displayMetrics.density).toInt() else 0
+        val blockParams = subtitleBinding.currentBlock.layoutParams
+        if (blockParams is ViewGroup.MarginLayoutParams && blockParams.topMargin != gap) {
+            blockParams.topMargin = gap
+            subtitleBinding.currentBlock.layoutParams = blockParams
         }
-        subtitleBinding.englishText.visibility = if (showEnglish) View.VISIBLE else View.GONE
-        subtitleBinding.chineseText.visibility = if (showChinese) View.VISIBLE else View.GONE
-        if (showEnglish) {
-            subtitleBinding.englishText.text = cue?.english
+        subtitleBinding.englishText.visibility = if (showEnglish || swapToChinese) View.VISIBLE else View.GONE
+        subtitleBinding.chineseText.visibility = if (showChineseLine) View.VISIBLE else View.GONE
+        if (showEnglish || swapToChinese) {
+            val primary = if (swapToChinese) cue?.chinese.orEmpty() else cue?.english.orEmpty()
+            setText(subtitleBinding.englishText, primary)
         }
-        if (showChinese) {
-            subtitleBinding.chineseText.text = cue?.chinese
+        if (showChineseLine) {
+            setText(subtitleBinding.chineseText, cue?.chinese.orEmpty())
         }
-        val showBar = showEnglish || showChinese
-        subtitleBinding.stateMark.visibility =
-            if (showBar && userAskedPause && bridge.clock.isPaused()) View.VISIBLE else View.GONE
-        subtitleBinding.subtitleRoot.minimumHeight =
-            if (showBar) (64f * resources.displayMetrics.density).toInt() else 0
-        subtitleBinding.subtitleRoot.background = if (showBar) {
-            android.graphics.drawable.GradientDrawable().apply {
-                setColor(BAR_COLOR)
-                cornerRadius = 12f * resources.displayMetrics.density
-            }
-        } else {
-            null
+        subtitleBinding.pauseMark.visibility = if (showBar && paused) View.VISIBLE else View.GONE
+        if (showBar && paused) {
+            subtitleBinding.currentBlock.post { placePauseMark() }
         }
-        val endPad = (84f * resources.displayMetrics.density).toInt()
-        subtitleBinding.subtitleRoot.setPadding(
-            if (showBar) paddingPx else 0,
-            if (showBar) paddingPx else 0,
-            if (showBar) endPad else 0,
-            if (showBar) paddingPx else 0
-        )
+        if (showBar && subtitleBinding.subtitleRoot.background == null) {
+            subtitleBinding.subtitleRoot.setBackgroundResource(R.drawable.bar_bg)
+        }
+        if (!showBar) {
+            subtitleBinding.subtitleRoot.background = null
+        }
         applySubtitleFlags()
-        controlBinding.buttonVisibility.text = getString(
-            if (subtitlesVisible) R.string.hide_subtitles else R.string.show_subtitles
+        setText(controlBinding.textOffset, formatOffset(bridge.clock.offsetMs))
+        controlBinding.buttonVisibility.setImageResource(
+            if (subtitlesVisible) R.drawable.ic_visibility else R.drawable.ic_visibility_off
         )
-        controlBinding.textOffset.text = getString(R.string.offset_label, formatOffset(bridge.clock.offsetMs))
-        controlBinding.buttonMode.text = getString(
-            if (bridge.clock.mode == PlaybackClock.Mode.AUTO) R.string.mode_auto else R.string.mode_manual
+        controlBinding.buttonVisibility.isSelected = subtitlesVisible
+        tintToggle(controlBinding.buttonVisibility, subtitlesVisible)
+        controlBinding.buttonMode.setImageResource(if (auto) R.drawable.ic_sync else R.drawable.ic_timer)
+        controlBinding.buttonMode.isSelected = auto
+        tintToggle(controlBinding.buttonMode, auto)
+        controlBinding.buttonPlay.setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
+        controlBinding.buttonPrev.alpha = if (SrtParser.previousIndex(cues, timeMs) >= 0) 1f else 0.35f
+        controlBinding.buttonNext.alpha = if (SrtParser.nextIndex(cues, timeMs) >= 0) 1f else 0.35f
+        controlBinding.buttonClickThrough.isSelected = prefs.clickThrough
+        tintToggle(controlBinding.buttonClickThrough, prefs.clickThrough)
+        val chineseOn = !prefs.englishOnly
+        controlBinding.buttonEnglish.isSelected = chineseOn
+        tintToggle(controlBinding.buttonEnglish, chineseOn)
+        handleBinding.handleIcon.setImageResource(
+            if (controlsOpen) R.drawable.ic_expand_more else R.drawable.ic_settings
         )
-        controlBinding.buttonPlay.text = getString(
-            if (bridge.clock.isPaused()) R.string.play else R.string.pause
+        handleBinding.handleIcon.contentDescription = getString(
+            if (controlsOpen) R.string.collapse else R.string.adjust
         )
-        controlBinding.buttonClickThrough.text = getString(
-            if (prefs.clickThrough) R.string.click_through_on else R.string.click_through_off
-        )
-        controlBinding.buttonEnglish.text = getString(
-            if (prefs.englishOnly) R.string.show_chinese else R.string.hide_chinese
-        )
-        controlBinding.dot.text = getString(if (controlsOpen) R.string.collapse else R.string.adjust)
-        controlBinding.root.invalidate()
-        subtitleBinding.root.invalidate()
+        scheduleTick()
+    }
+
+    private fun updateCueLine(cue: SubtitleCue?, timeMs: Long, paused: Boolean) {
+        val track = subtitleBinding.cueTrack
+        val fill = subtitleBinding.cueRemain
+        val active = cue?.takeIf { subtitlesVisible && it.endMs > it.startMs }
+        if (active == null) {
+            if (track.visibility != View.INVISIBLE) {
+                track.visibility = View.INVISIBLE
+            }
+            if (fill.visibility != View.INVISIBLE) {
+                fill.visibility = View.INVISIBLE
+            }
+            remainBucket = -1
+            return
+        }
+        val bucket = CueRemain.bucket(CueRemain.fraction(timeMs, active.startMs, active.endMs))
+        val visibility = if (bucket > 0) View.VISIBLE else View.INVISIBLE
+        if (track.visibility != visibility) {
+            track.visibility = visibility
+        }
+        if (fill.visibility != visibility) {
+            fill.visibility = visibility
+        }
+        if (bucket == 0) {
+            remainBucket = 0
+            return
+        }
+        val color = if (paused) getColor(R.color.pause) else getColor(R.color.text)
+        if (fill.tag != color) {
+            fill.setBackgroundColor(color)
+            fill.tag = color
+        }
+        if (bucket == remainBucket) {
+            return
+        }
+        remainBucket = bucket
+        fill.pivotX = 0f
+        fill.scaleX = bucket.toFloat() / CueRemain.STEPS
+    }
+
+    private fun previousPair(timeMs: Long): Pair<String, String> {
+        if (!subtitlesVisible) {
+            return "" to ""
+        }
+        val index = SrtParser.currentIndex(cues, timeMs)
+        if (index <= 0) {
+            return "" to ""
+        }
+        val cue = cues[index - 1]
+        val swapToChinese = prefs.englishOnly && tempChinese && cue.hasChinese()
+        val english = oneLine(if (swapToChinese) cue.chinese else cue.english)
+        val chinese = if (prefs.englishOnly) "" else oneLine(cue.chinese)
+        return english to chinese
+    }
+
+    private fun oneLine(value: String): String {
+        return value.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun placePauseMark() {
+        val block = subtitleBinding.currentBlock
+        val mark = subtitleBinding.pauseMark
+        if (block.height == 0 || mark.height == 0) {
+            return
+        }
+        val top = subtitleBinding.subtitleBody.top + block.top + (block.height - mark.height) / 2
+        val params = mark.layoutParams
+        if (params is android.widget.FrameLayout.LayoutParams && params.topMargin != top) {
+            params.topMargin = top.coerceAtLeast(0)
+            mark.layoutParams = params
+        }
+    }
+
+    private fun applyStableLine(view: TextView, cjk: Boolean) {
+        if (view.isElegantTextHeight != cjk) {
+            view.setElegantTextHeight(cjk)
+        }
+        if (view.isFallbackLineSpacing == cjk) {
+            view.setFallbackLineSpacing(!cjk)
+        }
+    }
+
+    private fun tintToggle(view: android.widget.ImageView, on: Boolean) {
+        val color = if (on) R.color.text else R.color.icon_off
+        view.imageTintList = ColorStateList.valueOf(getColor(color))
+    }
+
+    private fun setText(view: android.widget.TextView, value: String) {
+        if (view.text?.toString() != value) {
+            view.text = value
+        }
+    }
+
+    private fun scheduleTick() {
+        handler.removeCallbacks(uiTick)
+        if (!started || bridge.clock.isPaused()) {
+            return
+        }
+        handler.postDelayed(uiTick, UI_MS)
     }
 
     private fun applySubtitleFlags() {
@@ -349,35 +627,103 @@ class OverlayService : Service() {
         return flags
     }
 
-    private fun moveVertical(y: Int) {
+    private fun moveVertical(y: Int, save: Boolean) {
         val max = resources.displayMetrics.heightPixels
         val next = y.coerceIn(0, max)
+        if (subtitleParams.y == next) {
+            return
+        }
         subtitleParams.y = next
         windowManager.updateViewLayout(subtitleBinding.root, subtitleParams)
-        placeControls()
-        prefs.setVerticalPx(next)
+        layoutChrome()
+        if (save) {
+            prefs.setVerticalPx(next)
+        }
     }
 
-    private fun placeControls() {
-        if (!this::dotParams.isInitialized || !controlBinding.root.isAttachedToWindow) {
+    private fun requestChrome() {
+        if (chromePosted || !this::subtitleBinding.isInitialized) {
             return
         }
-        val bar = subtitleBinding.root.height
-        val gap = if (controlsOpen && bar > 0) bar + paddingPx else 0
-        val next = subtitleParams.y + gap
-        if (dotParams.y == next) {
+        chromePosted = true
+        subtitleBinding.root.post {
+            chromePosted = false
+            layoutChrome()
+        }
+    }
+
+    private fun layoutChrome() {
+        if (!this::handleParams.isInitialized || !subtitleBinding.root.isAttachedToWindow) {
             return
         }
-        dotParams.y = next
-        windowManager.updateViewLayout(controlBinding.root, dotParams)
+        if (!handleBinding.root.isAttachedToWindow || !controlBinding.root.isAttachedToWindow) {
+            return
+        }
+        val density = resources.displayMetrics.density
+        val screenW = resources.displayMetrics.widthPixels
+        val screenH = resources.displayMetrics.heightPixels
+        val inset = (24f * density).toInt()
+        val barW = (screenW - inset * 2).coerceAtMost((560f * density).toInt()).coerceAtLeast(1)
+        if (subtitleParams.width != barW) {
+            subtitleParams.width = barW
+            windowManager.updateViewLayout(subtitleBinding.root, subtitleParams)
+        }
+        val barH = subtitleBinding.root.height
+        val handleH = handleBinding.root.height
+        if (barH == 0 || handleH == 0) {
+            return
+        }
+        val side = (screenW - barW) / 2
+        val handleY = subtitleParams.y + ((barH - handleH) / 2).coerceAtLeast(0)
+        val handleX = side + (8f * density).toInt()
+        if (handleParams.x != handleX || handleParams.y != handleY) {
+            handleParams.x = handleX
+            handleParams.y = handleY
+            windowManager.updateViewLayout(handleBinding.root, handleParams)
+        }
+        val endPad = handleBinding.root.width + (12f * density).toInt()
+        val topPad = (12f * density).toInt()
+        val bottomPad = (4f * density).toInt()
+        val root = subtitleBinding.subtitleBody
+        if (root.paddingStart != endPad || root.paddingEnd != endPad || root.paddingTop != topPad) {
+            root.setPadding(endPad, topPad, endPad, bottomPad)
+        }
+        val panelW = (360f * density).toInt().coerceAtMost(screenW - inset * 2)
+        if (!controlsOpen) {
+            if (controlBinding.root.visibility != View.GONE) {
+                controlBinding.root.visibility = View.GONE
+            }
+            val hidden = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            if (panelParams.flags != hidden) {
+                panelParams.flags = hidden
+                windowManager.updateViewLayout(controlBinding.root, panelParams)
+            }
+            return
+        }
+        if (controlBinding.root.visibility != View.VISIBLE) {
+            controlBinding.root.visibility = View.VISIBLE
+        }
+        val panelH = controlBinding.root.height
+        val gap = (8f * density).toInt()
+        val spaceAbove = screenH - (subtitleParams.y + barH)
+        val panelY = if (panelH == 0 || spaceAbove >= panelH + gap) {
+            subtitleParams.y + barH + gap
+        } else {
+            (subtitleParams.y - panelH - gap).coerceAtLeast(0)
+        }
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (panelParams.y != panelY || panelParams.width != panelW || panelParams.flags != flags || panelParams.alpha != 1f) {
+            panelParams.y = panelY
+            panelParams.width = panelW
+            panelParams.flags = flags
+            panelParams.alpha = 1f
+            windowManager.updateViewLayout(controlBinding.root, panelParams)
+        }
     }
 
     private fun togglePlayback() {
-        val pausing = !bridge.clock.isPaused()
         bridge.toggle()
-        if (pausing) {
-            userAskedPause = true
-        }
         render()
     }
 
@@ -452,9 +798,9 @@ class OverlayService : Service() {
 
     private fun setControlsOpen(open: Boolean) {
         controlsOpen = open
-        controlBinding.controlScroll.visibility = if (open) View.VISIBLE else View.GONE
-        controlBinding.dot.text = getString(if (open) R.string.collapse else R.string.adjust)
-        controlBinding.root.post { placeControls() }
+        rendered = ""
+        render()
+        requestChrome()
     }
 
     private fun readBytes(uri: Uri): ByteArray {
@@ -493,6 +839,86 @@ class OverlayService : Service() {
         }
     }
 
+    private var tipView: android.widget.TextView? = null
+
+    private val clearTip = Runnable { removeTip() }
+
+    private fun showHint(message: String, anchor: View? = null) {
+        if (!this::windowManager.isInitialized) {
+            return
+        }
+        removeTip()
+        val pad = (12f * resources.displayMetrics.density).toInt()
+        val tip = android.widget.TextView(this).apply {
+            text = message
+            setTextColor(0xFFF2F2F2.toInt())
+            textSize = 14f
+            setPadding(pad, pad / 2, pad, pad / 2)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF1C1C1E.toInt())
+                cornerRadius = 16f * resources.displayMetrics.density
+                setStroke((1f * resources.displayMetrics.density).toInt(), 0xFF3A3A3C.toInt())
+            }
+        }
+        val gap = (8f * resources.displayMetrics.density).toInt()
+        val aboveTool = if (controlsOpen && controlBinding.root.height > 0) {
+            panelParams.y + controlBinding.root.height + gap
+        } else {
+            subtitleParams.y + subtitleBinding.root.height + gap
+        }
+        val params = overlayParams(
+            width = WindowManager.LayoutParams.WRAP_CONTENT,
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            y = aboveTool
+        )
+        windowManager.addView(tip, params)
+        tipView = tip
+        tip.post {
+            if (tipView !== tip) {
+                return@post
+            }
+            val place = anchor ?: return@post
+            val loc = IntArray(2)
+            place.getLocationOnScreen(loc)
+            val screenW = resources.displayMetrics.widthPixels
+            val margin = (8f * resources.displayMetrics.density).toInt()
+            val limit = IntArray(2)
+            val limitView = if (controlsOpen && controlBinding.root.width > 0) {
+                controlBinding.root
+            } else {
+                subtitleBinding.root
+            }
+            limitView.getLocationOnScreen(limit)
+            val clampLeft = limit[0].coerceAtLeast(margin)
+            val clampRight = (limit[0] + limitView.width).coerceAtMost(screenW - margin)
+            var right = (loc[0] + place.width).coerceAtMost(clampRight)
+            var left = right - tip.width
+            if (left < clampLeft) {
+                left = clampLeft
+                right = (left + tip.width).coerceAtMost(clampRight)
+                left = right - tip.width
+            }
+            params.x = left + tip.width / 2 - screenW / 2
+            try {
+                windowManager.updateViewLayout(tip, params)
+            } catch (error: Exception) {
+                Log.e(TAG, error.message ?: "move tip failed")
+            }
+        }
+        handler.postDelayed(clearTip, 1600L)
+    }
+
+    private fun removeTip() {
+        val tip = tipView ?: return
+        tipView = null
+        try {
+            windowManager.removeView(tip)
+        } catch (error: Exception) {
+            Log.e(TAG, error.message ?: "remove tip failed")
+        }
+    }
+
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
@@ -503,6 +929,10 @@ class OverlayService : Service() {
 
     private fun controlBindingOrNull(): View? {
         return if (this::controlBinding.isInitialized) controlBinding.root else null
+    }
+
+    private fun handleBindingOrNull(): View? {
+        return if (this::handleBinding.isInitialized) handleBinding.root else null
     }
 
     private fun removeWindow(view: View?) {
@@ -529,7 +959,7 @@ class OverlayService : Service() {
         private const val OFFSET_HALF_MS = 500L
         private const val OFFSET_TENTH_MS = 100L
         private const val TAP_GAP_MS = 280L
-        private const val BAR_COLOR = 0xFF121212.toInt()
+        private const val TAP_MS = 200L
 
         fun formatOffset(ms: Long): String {
             val sign = if (ms < 0) "-" else "+"
@@ -539,7 +969,4 @@ class OverlayService : Service() {
             return "$sign$whole.${tenth}s"
         }
     }
-
-    private val paddingPx: Int
-        get() = (8f * resources.displayMetrics.density).toInt()
 }

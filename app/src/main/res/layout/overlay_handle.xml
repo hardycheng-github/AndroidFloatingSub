@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/handleRoot"
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:clickable="true">
+
+    <ImageView
+        android:id="@+id/handleIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/handle_bg"
+        android:contentDescription="@string/adjust"
+        android:padding="8dp"
+        android:src="@drawable/ic_settings" />
+</FrameLayout>

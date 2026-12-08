@@ -116,6 +116,31 @@ class SrtParserTest {
         assertEquals(200L, SrtParser.offsetToAlign(5_200L, 5_000L))
         assertEquals("", SrtParser.fadedPreviousText(cues, 1_000L, includeChinese = true))
         assertEquals("First", SrtParser.fadedPreviousText(cues, 5_000L, includeChinese = false))
+        assertEquals("First", SrtParser.fadedPreviousText(cues, 5_000L, includeChinese = false, chineseOnly = true))
+    }
+
+    @Test
+    fun previousSwitchesToChineseOnly() {
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:08,000
+            Hello world
+            你好世界
+
+            2
+            00:00:10,000 --> 00:00:14,000
+            Next line
+            下一句
+        """.trimIndent()
+        val cues = SrtParser.parse(srt.toByteArray(StandardCharsets.UTF_8))
+        assertEquals(
+            "你好世界",
+            SrtParser.fadedPreviousText(cues, 11_000L, includeChinese = false, chineseOnly = true)
+        )
+        assertEquals(
+            "Hello world",
+            SrtParser.fadedPreviousText(cues, 11_000L, includeChinese = false, chineseOnly = false)
+        )
     }
 
     @Test

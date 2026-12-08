@@ -18,8 +18,8 @@ class MediaSyncService : NotificationListenerService() {
             if (!polling) {
                 return
             }
-            readSessions()
-            handler.postDelayed(this, POLL_MS)
+            val playing = readSessions()
+            handler.postDelayed(this, if (playing) PLAYING_MS else IDLE_MS)
         }
     }
 
@@ -56,9 +56,9 @@ class MediaSyncService : NotificationListenerService() {
         bridge.clearProgress()
     }
 
-    private fun readSessions() {
+    private fun readSessions(): Boolean {
         try {
-            val manager = getSystemService(MediaSessionManager::class.java) ?: return
+            val manager = getSystemService(MediaSessionManager::class.java) ?: return false
             val component = ComponentName(this, MediaSyncService::class.java)
             val sessions = manager.getActiveSessions(component)
             val index = chooseSessionIndex(sessions.map { controller ->
@@ -74,21 +74,24 @@ class MediaSyncService : NotificationListenerService() {
             val bridge = MediaBridge.instance
             bridge.controller = chosen
             val state = chosen?.playbackState
+            val playing = state?.state == PlaybackState.STATE_PLAYING
             if (state != null && state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN) {
                 bridge.onProgress(state)
             } else {
                 bridge.onMediaMissing()
             }
+            return playing
         } catch (_: SecurityException) {
-            // The 100 ms poll must not write a log.
+            return false
         } catch (_: RuntimeException) {
-            // The 100 ms poll must not write a log.
+            return false
         }
     }
 
     companion object {
         private val TAG = MediaSyncService::class.java.simpleName
-        private const val POLL_MS = 100L
+        private const val PLAYING_MS = 100L
+        private const val IDLE_MS = 500L
     }
 }
 

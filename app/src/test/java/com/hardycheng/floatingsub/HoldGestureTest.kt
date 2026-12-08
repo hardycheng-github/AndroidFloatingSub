@@ -6,59 +6,61 @@ import org.junit.Test
 
 class HoldGestureTest {
     @Test
-    fun longPressReleaseResumesEvenWhenPlaybackWasAlreadyPaused() {
-        val alreadyPaused = true
+    fun downActsBeforeAnyWait() {
+        val events = mutableListOf<String>()
+        val gesture = gesture(events)
+        gesture.onDown(0f, 0f, 0L)
+        assertEquals(listOf("press"), events)
+    }
+
+    @Test
+    fun shortReleaseIsATap() {
+        val events = mutableListOf<String>()
+        val gesture = gesture(events)
+        gesture.onDown(0f, 0f, 0L)
+        gesture.onUp(1f, 1f, 80L)
+        assertEquals(listOf("press", "tap"), events)
+    }
+
+    @Test
+    fun longerReleaseContinues() {
         val events = mutableListOf<String>()
         val gesture = gesture(events)
         gesture.onDown(0f, 0f, 0L)
         gesture.onUp(1f, 1f, 500L)
-        assertEquals(listOf("pause", "resume"), events)
-        assertFalse(events.contains("toggle"))
-        assertEquals(true, alreadyPaused)
+        assertEquals(listOf("press", "hold"), events)
+        assertFalse(events.contains("tap"))
     }
 
     @Test
-    fun releaseAfterLongPressDoesNotToggle() {
+    fun dragRestoresWithoutATap() {
         val events = mutableListOf<String>()
         val gesture = gesture(events)
         gesture.onDown(0f, 0f, 0L)
-        gesture.onTick(500L)
-        gesture.onUp(0f, 0f, 700L)
-        assertEquals(listOf("pause", "resume"), events)
-        assertFalse(events.contains("toggle"))
-    }
-
-    @Test
-    fun dragDoesNotPauseOrResume() {
-        val events = mutableListOf<String>()
-        val gesture = gesture(events)
-        gesture.onDown(0f, 0f, 0L)
-        gesture.onMove(0f, 40f, 50L)
+        gesture.onMove(0f, 40f)
         gesture.onUp(0f, 80f, 800L)
-        assertFalse(events.contains("pause"))
-        assertFalse(events.contains("resume"))
-        assertFalse(events.contains("toggle"))
+        assertEquals(listOf("press", "cancel"), events)
     }
 
     private fun gesture(events: MutableList<String>): HoldGesture {
         return HoldGesture(
             touchSlopPx = 10,
-            longPressTimeoutMs = 500L,
+            tapTimeoutMs = 200L,
             commands = object : HoldGesture.Commands {
-                override fun pause() {
-                    events += "pause"
+                override fun press() {
+                    events += "press"
                 }
 
-                override fun resume() {
-                    events += "resume"
+                override fun tap() {
+                    events += "tap"
                 }
 
-                override fun toggle() {
-                    events += "toggle"
+                override fun holdRelease() {
+                    events += "hold"
                 }
 
-                override fun drag() {
-                    events += "drag"
+                override fun cancel() {
+                    events += "cancel"
                 }
             }
         )
