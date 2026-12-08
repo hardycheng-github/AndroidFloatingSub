@@ -51,7 +51,9 @@ class MediaSyncService : NotificationListenerService() {
     private fun stopPolling() {
         polling = false
         handler.removeCallbacks(poll)
-        MediaBridge.instance.controller = null
+        val bridge = MediaBridge.instance
+        bridge.controller = null
+        bridge.clearProgress()
     }
 
     private fun readSessions() {
@@ -59,20 +61,21 @@ class MediaSyncService : NotificationListenerService() {
             val manager = getSystemService(MediaSessionManager::class.java) ?: return
             val component = ComponentName(this, MediaSyncService::class.java)
             val sessions = manager.getActiveSessions(component)
-            val playing = sessions.firstOrNull { controller ->
-                val state = controller.playbackState ?: return@firstOrNull false
-                state.state == PlaybackState.STATE_PLAYING &&
-                    state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN
-            }
-            val chosen = playing ?: sessions.firstOrNull { controller ->
-                val state = controller.playbackState ?: return@firstOrNull false
-                state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN
-            }
+            val index = chooseSessionIndex(sessions.map { controller ->
+                val state = controller.playbackState
+                SessionCandidate(
+                    packageName = controller.packageName,
+                    playing = state?.state == PlaybackState.STATE_PLAYING,
+                    positionKnown = state != null &&
+                        state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN
+                )
+            })
+            val chosen = if (index >= 0) sessions[index] else null
             val bridge = MediaBridge.instance
             bridge.controller = chosen
             val state = chosen?.playbackState
-            if (state != null) {
-                bridge.onPlaybackState(state)
+            if (state != null && state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN) {
+                bridge.onProgress(state)
             } else {
                 bridge.onMediaMissing()
             }
@@ -87,4 +90,48 @@ class MediaSyncService : NotificationListenerService() {
         private val TAG = MediaSyncService::class.java.simpleName
         private const val POLL_MS = 100L
     }
+}
+
+internal const val YOUTUBE_PACKAGE = "com.google.android.youtube"
+
+internal data class SessionCandidate(
+    val packageName: String,
+    val playing: Boolean,
+    val positionKnown: Boolean
+)
+
+internal fun chooseSessionIndex(sessions: List<SessionCandidate>): Int {
+    val youtube = sessions.indices.filter { sessions[it].packageName == YOUTUBE_PACKAGE }
+    val youtubePick = firstUsable(sessions, youtube)
+    if (youtubePick >= 0) {
+        return youtubePick
+    }
+    return firstUsable(sessions, sessions.indices.toList())
+}
+
+internal fun estimateMediaPosition(
+    positionMs: Long,
+    lastUpdateElapsedMs: Long,
+    playbackSpeed: Float,
+    playing: Boolean,
+    nowElapsedMs: Long
+): Long {
+    if (!playing || lastUpdateElapsedMs <= 0L) {
+        return positionMs
+    }
+    val elapsed = nowElapsedMs - lastUpdateElapsedMs
+    if (elapsed <= 0L) {
+        return positionMs
+    }
+    return positionMs + (elapsed * playbackSpeed).toLong()
+}
+
+private fun firstUsable(sessions: List<SessionCandidate>, indexes: List<Int>): Int {
+    val playing = indexes.firstOrNull { index ->
+        sessions[index].playing && sessions[index].positionKnown
+    }
+    if (playing != null) {
+        return playing
+    }
+    return indexes.firstOrNull { index -> sessions[index].positionKnown } ?: -1
 }

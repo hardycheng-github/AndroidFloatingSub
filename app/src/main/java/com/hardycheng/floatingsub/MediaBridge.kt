@@ -13,6 +13,7 @@ class MediaBridge {
 
     private val handler = Handler(Looper.getMainLooper())
     private var pendingResume: Runnable? = null
+    private var progress: ProgressSample? = null
 
     fun toggle() {
         if (clock.isPaused()) {
@@ -64,22 +65,45 @@ class MediaBridge {
         }
     }
 
-    fun onPlaybackState(state: PlaybackState) {
+    fun onProgress(state: PlaybackState) {
         if (pendingResume != null && state.state == PlaybackState.STATE_PAUSED) {
             cancelPending()
             controller?.transportControls?.play()
         }
-        val known = state.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN
-        clock.onMedia(
-            positionKnown = known,
+        val playing = state.state == PlaybackState.STATE_PLAYING
+        progress = ProgressSample(
             positionMs = state.position,
-            playing = state.state == PlaybackState.STATE_PLAYING,
+            lastUpdateElapsedMs = state.lastPositionUpdateTime,
+            speed = state.playbackSpeed,
+            playing = playing
+        )
+        val now = SystemClock.elapsedRealtime()
+        clock.onMedia(
+            positionKnown = true,
+            positionMs = estimatedPositionMs(now),
+            playing = playing,
             mediaSpeed = state.playbackSpeed,
-            now = SystemClock.elapsedRealtime()
+            now = now
         )
     }
 
+    fun estimatedPositionMs(nowElapsedMs: Long): Long {
+        val sample = progress ?: return clock.rawPositionMs(nowElapsedMs)
+        return estimateMediaPosition(
+            positionMs = sample.positionMs,
+            lastUpdateElapsedMs = sample.lastUpdateElapsedMs,
+            playbackSpeed = sample.speed,
+            playing = sample.playing,
+            nowElapsedMs = nowElapsedMs
+        )
+    }
+
+    fun clearProgress() {
+        progress = null
+    }
+
     fun onMediaMissing() {
+        clearProgress()
         clock.onMedia(
             positionKnown = false,
             positionMs = 0L,
@@ -99,3 +123,10 @@ class MediaBridge {
         val instance by lazy { MediaBridge() }
     }
 }
+
+private data class ProgressSample(
+    val positionMs: Long,
+    val lastUpdateElapsedMs: Long,
+    val speed: Float,
+    val playing: Boolean
+)

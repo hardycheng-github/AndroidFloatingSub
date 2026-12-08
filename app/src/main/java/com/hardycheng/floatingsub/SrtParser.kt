@@ -33,9 +33,66 @@ object SrtParser {
     }
 
     fun findCue(cues: List<SubtitleCue>, positionMs: Long): SubtitleCue? {
+        val index = currentIndex(cues, positionMs)
+        return if (index < 0) null else cues[index]
+    }
+
+    fun currentIndex(cues: List<SubtitleCue>, positionMs: Long): Int {
         if (cues.isEmpty()) {
-            return null
+            return -1
         }
+        val inside = indexContaining(cues, positionMs)
+        if (inside >= 0) {
+            return inside
+        }
+        val previous = rightmostStartAtOrBefore(cues, positionMs)
+        val next = previous + 1
+        if (previous >= 0 && next <= cues.lastIndex) {
+            val distPrevious = positionMs - cues[previous].endMs
+            val distNext = cues[next].startMs - positionMs
+            return if (distPrevious <= distNext) previous else next
+        }
+        return -1
+    }
+
+    fun previousIndex(cues: List<SubtitleCue>, positionMs: Long): Int {
+        val current = currentIndex(cues, positionMs)
+        if (current > 0) {
+            return current - 1
+        }
+        if (current == 0 || cues.isEmpty() || positionMs < cues.first().startMs) {
+            return -1
+        }
+        return cues.lastIndex
+    }
+
+    fun nextIndex(cues: List<SubtitleCue>, positionMs: Long): Int {
+        val current = currentIndex(cues, positionMs)
+        if (current in 0 until cues.lastIndex) {
+            return current + 1
+        }
+        if (current < 0 && cues.isNotEmpty() && positionMs < cues.first().startMs) {
+            return 0
+        }
+        return -1
+    }
+
+    fun offsetToAlign(targetStartMs: Long, estimatedPositionMs: Long): Long {
+        return targetStartMs - estimatedPositionMs
+    }
+
+    private fun indexContaining(cues: List<SubtitleCue>, positionMs: Long): Int {
+        var index = rightmostStartAtOrBefore(cues, positionMs)
+        while (index >= 0 && cues[index].startMs <= positionMs) {
+            if (positionMs < cues[index].endMs) {
+                return index
+            }
+            index--
+        }
+        return -1
+    }
+
+    private fun rightmostStartAtOrBefore(cues: List<SubtitleCue>, positionMs: Long): Int {
         var low = 0
         var high = cues.lastIndex
         var candidate = -1
@@ -48,15 +105,7 @@ object SrtParser {
                 high = mid - 1
             }
         }
-        var index = candidate
-        while (index >= 0 && cues[index].startMs <= positionMs) {
-            val cue = cues[index]
-            if (positionMs < cue.endMs) {
-                return cue
-            }
-            index--
-        }
-        return null
+        return candidate
     }
 
     private fun parseBlock(block: String): SubtitleCue? {

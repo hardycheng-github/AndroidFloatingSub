@@ -24,6 +24,15 @@
                 android:layout_height="wrap_content"
                 android:text="@string/hide_subtitles" />
 
+            <TextView
+                android:id="@+id/textOffset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:paddingBottom="4dp"
+                android:textColor="@color/white"
+                android:textSize="16sp" />
+
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -31,25 +40,52 @@
                 android:orientation="horizontal">
 
                 <Button
-                    android:id="@+id/buttonMinus"
+                    android:id="@+id/buttonMinusHalf"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/offset_minus" />
-
-                <TextView
-                    android:id="@+id/textOffset"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    android:minWidth="0dp"
+                    android:text="@string/offset_minus_half" />
 
                 <Button
-                    android:id="@+id/buttonPlus"
+                    android:id="@+id/buttonMinusTenth"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/offset_plus" />
+                    android:minWidth="0dp"
+                    android:text="@string/offset_minus_tenth" />
+
+                <Button
+                    android:id="@+id/buttonPlusTenth"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:text="@string/offset_plus_tenth" />
+
+                <Button
+                    android:id="@+id/buttonPlusHalf"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:text="@string/offset_plus_half" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/buttonPrev"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/align_prev" />
+
+                <Button
+                    android:id="@+id/buttonNext"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/align_next" />
             </LinearLayout>
 
             <Button

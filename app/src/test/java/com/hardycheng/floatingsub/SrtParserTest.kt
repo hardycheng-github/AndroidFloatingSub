@@ -6,7 +6,6 @@ import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Test
@@ -31,7 +30,7 @@ class SrtParserTest {
         assertEquals("你好\n世界", cues[0].chinese)
         assertEquals(cues[0], SrtParser.findCue(cues, 1_000L))
         assertEquals(cues[0], SrtParser.findCue(cues, 3_999L))
-        assertNull(SrtParser.findCue(cues, 4_000L))
+        assertEquals(0, SrtParser.currentIndex(cues, 1_000L))
         assertEquals("Next", cues[1].english)
         assertEquals("", cues[1].chinese)
     }
@@ -89,6 +88,31 @@ class SrtParserTest {
         val cues = SrtParser.parse(bytes)
         assertEquals("Hello", cues.single().english)
         assertEquals("中文", cues.single().chinese)
+    }
+
+    @Test
+    fun gapKeepsNearestCueAndPrefersTheCueThatJustEnded() {
+        val srt = """
+            1
+            00:00:01,000 --> 00:00:04,000
+            First
+
+            2
+            00:00:05,000 --> 00:00:06,000
+            Second
+        """.trimIndent()
+        val cues = SrtParser.parse(srt.toByteArray(StandardCharsets.UTF_8))
+        assertEquals(0, SrtParser.currentIndex(cues, 4_000L))
+        assertEquals(0, SrtParser.currentIndex(cues, 4_500L))
+        assertEquals(1, SrtParser.currentIndex(cues, 4_501L))
+        assertEquals(1, SrtParser.currentIndex(cues, 5_000L))
+        assertEquals(-1, SrtParser.currentIndex(cues, 0L))
+        assertEquals(-1, SrtParser.currentIndex(cues, 7_000L))
+        assertEquals(0, SrtParser.nextIndex(cues, 0L))
+        assertEquals(1, SrtParser.nextIndex(cues, 4_000L))
+        assertEquals(0, SrtParser.previousIndex(cues, 4_501L))
+        assertEquals(-1, SrtParser.previousIndex(cues, 1_000L))
+        assertEquals(200L, SrtParser.offsetToAlign(5_200L, 5_000L))
     }
 
     @Test

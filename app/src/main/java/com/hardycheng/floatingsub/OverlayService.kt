@@ -142,8 +142,12 @@ class OverlayService : Service() {
             subtitlesVisible = !subtitlesVisible
             render()
         }
-        controlBinding.buttonMinus.setOnClickListener { changeOffset(-OFFSET_STEP_MS) }
-        controlBinding.buttonPlus.setOnClickListener { changeOffset(OFFSET_STEP_MS) }
+        controlBinding.buttonMinusHalf.setOnClickListener { changeOffset(-OFFSET_HALF_MS) }
+        controlBinding.buttonMinusTenth.setOnClickListener { changeOffset(-OFFSET_TENTH_MS) }
+        controlBinding.buttonPlusTenth.setOnClickListener { changeOffset(OFFSET_TENTH_MS) }
+        controlBinding.buttonPlusHalf.setOnClickListener { changeOffset(OFFSET_HALF_MS) }
+        controlBinding.buttonPrev.setOnClickListener { alignCue(next = false) }
+        controlBinding.buttonNext.setOnClickListener { alignCue(next = true) }
         controlBinding.buttonMode.setOnClickListener { toggleMode() }
         controlBinding.buttonPlay.setOnClickListener { bridge.toggle() }
         controlBinding.buttonClickThrough.setOnClickListener { toggleClickThrough() }
@@ -227,8 +231,17 @@ class OverlayService : Service() {
     }
 
     private fun currentCue(): SubtitleCue? {
+        return SrtParser.findCue(cues, effectiveTimeMs())
+    }
+
+    private fun effectiveTimeMs(): Long {
         val now = SystemClock.elapsedRealtime()
-        return SrtParser.findCue(cues, bridge.clock.displayPositionMs(now))
+        val mediaMs = if (bridge.clock.mode == PlaybackClock.Mode.AUTO) {
+            bridge.estimatedPositionMs(now)
+        } else {
+            bridge.clock.rawPositionMs(now)
+        }
+        return mediaMs + bridge.clock.offsetMs
     }
 
     private fun render() {
@@ -305,8 +318,27 @@ class OverlayService : Service() {
     }
 
     private fun changeOffset(delta: Long) {
-        bridge.clock.offsetMs += delta
-        prefs.offsetMs = bridge.clock.offsetMs
+        setOffset(bridge.clock.offsetMs + delta)
+    }
+
+    private fun alignCue(next: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        val estimated = bridge.estimatedPositionMs(now)
+        val effective = estimated + bridge.clock.offsetMs
+        val targetIndex = if (next) {
+            SrtParser.nextIndex(cues, effective)
+        } else {
+            SrtParser.previousIndex(cues, effective)
+        }
+        if (targetIndex < 0) {
+            return
+        }
+        setOffset(SrtParser.offsetToAlign(cues[targetIndex].startMs, estimated))
+    }
+
+    private fun setOffset(offsetMs: Long) {
+        bridge.clock.offsetMs = offsetMs
+        prefs.offsetMs = offsetMs
         render()
     }
 
@@ -411,7 +443,8 @@ class OverlayService : Service() {
         private const val CHANNEL_ID = "floatingsub"
         private const val NOTIFICATION_ID = 1
         private const val UI_MS = 100L
-        private const val OFFSET_STEP_MS = 500L
+        private const val OFFSET_HALF_MS = 500L
+        private const val OFFSET_TENTH_MS = 100L
         private const val BAR_COLOR = 0xAA000000.toInt()
 
         fun formatOffset(ms: Long): String {
@@ -419,7 +452,7 @@ class OverlayService : Service() {
             val abs = kotlin.math.abs(ms)
             val whole = abs / 1000
             val tenth = (abs % 1000) / 100
-            return "$sign$whole.$tenth 秒"
+            return "$sign$whole.${tenth}s"
         }
     }
 
