@@ -19,6 +19,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
@@ -458,10 +459,17 @@ class OverlayService : Service() {
         } else {
             0
         }
+        val showPrevious = showBar && (previousEnglish.isNotEmpty() || previousChinese.isNotEmpty())
         subtitleBinding.previousEnglish.visibility =
             if (showBar && previousEnglish.isNotEmpty()) View.VISIBLE else View.GONE
         subtitleBinding.previousChinese.visibility =
             if (showBar && previousChinese.isNotEmpty()) View.VISIBLE else View.GONE
+        val gap = if (showPrevious) (16f * resources.displayMetrics.density).toInt() else 0
+        val blockParams = subtitleBinding.currentBlock.layoutParams
+        if (blockParams is ViewGroup.MarginLayoutParams && blockParams.topMargin != gap) {
+            blockParams.topMargin = gap
+            subtitleBinding.currentBlock.layoutParams = blockParams
+        }
         subtitleBinding.englishText.visibility = if (showEnglish || swapToChinese) View.VISIBLE else View.GONE
         subtitleBinding.chineseText.visibility = if (showChineseLine) View.VISIBLE else View.GONE
         if (showEnglish || swapToChinese) {

@@ -14,6 +14,7 @@
     <color name="ink">#0E0E0F</color>
     <color name="pressed_surface">#2C2C2E</color>
     <color name="icon_off">#8E8E93</color>
+    <color name="previous_line">#8E8E93</color>
     <color name="danger">#FF6B6B</color>
     <color name="danger_pressed">#FF8F8F</color>
     <color name="pause">#FFD60A</color>
