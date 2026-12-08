@@ -283,7 +283,7 @@ class OverlayService : Service() {
                         if (!dragging) {
                             explained = true
                             val message = if (controlsOpen) R.string.collapse else R.string.hint_adjust
-                            showHint(getString(message))
+                            showHint(getString(message), handleBinding.handleIcon)
                         }
                     }
                     hint = runnable
@@ -321,9 +321,45 @@ class OverlayService : Service() {
     }
 
     private fun bindAction(view: View, hint: () -> String, click: () -> Unit) {
-        view.setOnClickListener { click() }
-        view.setOnLongClickListener {
-            showHint(hint())
+        val slop = ViewConfiguration.get(view.context).scaledTouchSlop
+        val timeout = ViewConfiguration.getLongPressTimeout().toLong()
+        var downX = 0f
+        var downY = 0f
+        var explained = false
+        var pending: Runnable? = null
+        view.setOnTouchListener { target, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    explained = false
+                    target.isPressed = true
+                    pending?.let(target::removeCallbacks)
+                    val runnable = Runnable {
+                        explained = true
+                        showHint(hint(), target)
+                    }
+                    pending = runnable
+                    target.postDelayed(runnable, timeout)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val moved = abs(event.x - downX) > slop || abs(event.y - downY) > slop
+                    if (moved) {
+                        pending?.let(target::removeCallbacks)
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    pending?.let(target::removeCallbacks)
+                    target.isPressed = false
+                    if (!explained) {
+                        click()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    pending?.let(target::removeCallbacks)
+                    target.isPressed = false
+                }
+            }
             true
         }
     }
@@ -388,7 +424,7 @@ class OverlayService : Service() {
         rendered = signature
         val showBar = showEnglish || showChinese
         setText(subtitleBinding.previousText, previous)
-        subtitleBinding.previousText.visibility = if (showBar && previous.isNotEmpty()) View.VISIBLE else View.GONE
+        subtitleBinding.previousText.visibility = if (showBar) View.VISIBLE else View.GONE
         subtitleBinding.englishText.visibility = if (showEnglish) View.VISIBLE else View.GONE
         subtitleBinding.chineseText.visibility = if (showChinese) View.VISIBLE else View.GONE
         if (showEnglish) {
@@ -434,7 +470,7 @@ class OverlayService : Service() {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .take(2)
-            .joinToString(" · ")
+            .joinToString("\u2002\u2002")
     }
 
     private fun setText(view: android.widget.TextView, value: String) {
@@ -690,7 +726,7 @@ class OverlayService : Service() {
 
     private val clearTip = Runnable { removeTip() }
 
-    private fun showHint(message: String) {
+    private fun showHint(message: String, anchor: View? = null) {
         if (!this::windowManager.isInitialized) {
             return
         }
@@ -721,6 +757,24 @@ class OverlayService : Service() {
         )
         windowManager.addView(tip, params)
         tipView = tip
+        tip.post {
+            if (tipView !== tip) {
+                return@post
+            }
+            val place = anchor ?: return@post
+            val loc = IntArray(2)
+            place.getLocationOnScreen(loc)
+            val screenW = resources.displayMetrics.widthPixels
+            val margin = (8f * resources.displayMetrics.density).toInt()
+            val right = (loc[0] + place.width).coerceAtMost(screenW - margin)
+            val left = (right - tip.width).coerceAtLeast(margin)
+            params.x = left + tip.width / 2 - screenW / 2
+            try {
+                windowManager.updateViewLayout(tip, params)
+            } catch (error: Exception) {
+                Log.e(TAG, error.message ?: "move tip failed")
+            }
+        }
         handler.postDelayed(clearTip, 1600L)
     }
 

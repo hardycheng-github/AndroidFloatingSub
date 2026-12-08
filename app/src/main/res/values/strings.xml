@@ -22,7 +22,7 @@
     <string name="hint_offset_minus_tenth">字幕提早 0.1 秒</string>
     <string name="hint_offset_plus_tenth">字幕延後 0.1 秒</string>
     <string name="hint_offset_plus_half">字幕延後 0.5 秒</string>
-    <string name="hint_close">關閉字幕</string>
+    <string name="hint_close">關閉</string>
     <string name="adjust">調整</string>
     <string name="collapse">收合</string>
     <string name="offset_label">微調 %1$s</string>
