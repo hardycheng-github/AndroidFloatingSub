@@ -445,11 +445,7 @@ class OverlayService : Service() {
         setText(subtitleBinding.previousChinese, previousChinese)
         applyStableLine(subtitleBinding.previousEnglish, prefs.englishOnly)
         applyStableLine(subtitleBinding.englishText, prefs.englishOnly)
-        val markPad = if (showBar && paused) {
-            (22f * resources.displayMetrics.density).toInt()
-        } else {
-            0
-        }
+        val markPad = if (showBar) (22f * resources.displayMetrics.density).toInt() else 0
         if (subtitleBinding.englishText.paddingStart != markPad) {
             subtitleBinding.englishText.setPaddingRelative(markPad, 0, markPad, 0)
             subtitleBinding.chineseText.setPaddingRelative(markPad, 0, markPad, 0)
