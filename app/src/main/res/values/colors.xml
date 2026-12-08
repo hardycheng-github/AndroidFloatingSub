@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFF</color>
+    <color name="panel_bg">#EE000000</color>
+    <color name="dot">#B3FFFFFF</color>
+    <color name="launcher_bg">#1B1B1B</color>
+</resources>
