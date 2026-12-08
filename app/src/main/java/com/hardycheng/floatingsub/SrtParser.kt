@@ -37,6 +37,22 @@ object SrtParser {
         return if (index < 0) null else cues[index]
     }
 
+    fun fadedPreviousText(cues: List<SubtitleCue>, positionMs: Long, includeChinese: Boolean): String {
+        val index = currentIndex(cues, positionMs)
+        if (index <= 0) {
+            return ""
+        }
+        val cue = cues[index - 1]
+        val parts = ArrayList<String>()
+        if (cue.english.isNotBlank()) {
+            parts.add(cue.english)
+        }
+        if (includeChinese && cue.hasChinese()) {
+            parts.add(cue.chinese)
+        }
+        return parts.joinToString("\n")
+    }
+
     fun currentIndex(cues: List<SubtitleCue>, positionMs: Long): Int {
         if (cues.isEmpty()) {
             return -1

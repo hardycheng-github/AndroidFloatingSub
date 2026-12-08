@@ -17,6 +17,16 @@
         android:visibility="gone" />
 
     <TextView
+        android:id="@+id/previousText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="2dp"
+        android:gravity="center"
+        android:textColor="#80FFFFFF"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/englishText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

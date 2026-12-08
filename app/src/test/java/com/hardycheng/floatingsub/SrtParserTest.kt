@@ -33,6 +33,7 @@ class SrtParserTest {
         assertEquals(0, SrtParser.currentIndex(cues, 1_000L))
         assertEquals("Next", cues[1].english)
         assertEquals("", cues[1].chinese)
+        assertEquals("Hello world\n你好\n世界", SrtParser.fadedPreviousText(cues, 5_000L, includeChinese = true))
     }
 
     @Test
@@ -113,6 +114,8 @@ class SrtParserTest {
         assertEquals(0, SrtParser.previousIndex(cues, 4_501L))
         assertEquals(-1, SrtParser.previousIndex(cues, 1_000L))
         assertEquals(200L, SrtParser.offsetToAlign(5_200L, 5_000L))
+        assertEquals("", SrtParser.fadedPreviousText(cues, 1_000L, includeChinese = true))
+        assertEquals("First", SrtParser.fadedPreviousText(cues, 5_000L, includeChinese = false))
     }
 
     @Test

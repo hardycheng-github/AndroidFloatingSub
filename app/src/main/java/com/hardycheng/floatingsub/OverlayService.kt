@@ -265,10 +265,20 @@ class OverlayService : Service() {
         if (!this::subtitleBinding.isInitialized) {
             return
         }
-        val cue = if (subtitlesVisible) currentCue() else null
+        val timeMs = effectiveTimeMs()
+        val cue = if (subtitlesVisible) SrtParser.findCue(cues, timeMs) else null
         val showEnglish = subtitlesVisible && cue != null && cue.english.isNotEmpty()
         val showChinese = subtitlesVisible && cue != null &&
             if (prefs.englishOnly) tempChinese && cue.hasChinese() else cue.hasChinese()
+        val previous = if (subtitlesVisible) {
+            SrtParser.fadedPreviousText(cues, timeMs, includeChinese = !prefs.englishOnly || tempChinese)
+        } else {
+            ""
+        }
+        subtitleBinding.previousText.visibility = if (previous.isNotEmpty()) View.VISIBLE else View.GONE
+        if (previous.isNotEmpty()) {
+            subtitleBinding.previousText.text = previous
+        }
         subtitleBinding.englishText.visibility = if (showEnglish) View.VISIBLE else View.GONE
         subtitleBinding.chineseText.visibility = if (showChinese) View.VISIBLE else View.GONE
         if (showEnglish) {
